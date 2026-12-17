@@ -1,0 +1,63 @@
+// 20px stroke icons. Decorative: the text next to them carries the meaning.
+function Icon({ size = 20, children }: { size?: number; children: React.ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {children}
+    </svg>
+  );
+}
+
+type Props = { size?: number };
+
+export const HomeIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
+  </Icon>
+);
+export const CalendarIcon = (p: Props) => (
+  <Icon {...p}>
+    <rect x="4" y="5" width="16" height="15" rx="3" />
+    <path d="M4 10h16M8.5 3v4M15.5 3v4" />
+  </Icon>
+);
+export const TagIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M4 5a1 1 0 0 1 1-1h6.2a1 1 0 0 1 .7.3l7.8 7.8a1 1 0 0 1 0 1.4l-6.2 6.2a1 1 0 0 1-1.4 0L4.3 11.9a1 1 0 0 1-.3-.7z" />
+    <circle cx="8.5" cy="8.5" r="1.2" />
+  </Icon>
+);
+export const PlusIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+);
+export const ChevronIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="m9 6 6 6-6 6" />
+  </Icon>
+);
+export const BackIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="m14 6-6 6 6 6" />
+  </Icon>
+);
+export const TrashIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5 7h14M10 7V5h4v2M7 7l.8 11.1a1 1 0 0 0 1 .9h6.4a1 1 0 0 0 1-.9L17 7" />
+  </Icon>
+);
+export const PencilIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M5 19h3.5L19 8.5 15.5 5 5 15.5z" />
+  </Icon>
+);

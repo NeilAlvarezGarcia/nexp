@@ -1,0 +1,258 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { store, type CategorySpent, type Period } from "@/lib/data";
+import { budgetStatus, PILL_CLASS } from "@/lib/budget";
+import { formatMoney } from "@/lib/format";
+import { useLoad } from "@/lib/use-load";
+import { Modal, useConfirm } from "./dialog";
+import { ExpenseDialog } from "./expense-dialog";
+import { ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
+import { ColorDot, ErrorNote, Loading, MoneyInput, Screen, SplitMeter, useAction } from "./ui";
+
+/**
+ * The form inside the budget pop-up. The month is what a period is, so only
+ * its budget can change. Mounted each time the pop-up opens.
+ */
+function BudgetForm({
+  period,
+  onSaved,
+  onCancel,
+}: {
+  period: Period;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const [budget, setBudget] = useState<number | null>(period.budget);
+  const { run, error, busy } = useAction();
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (await run(() => store.updatePeriod(period.id, { budget: budget ?? 0 }))) onSaved();
+  }
+
+  return (
+    <form className="form" onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="edit-budget">Budget for {period.name}</label>
+        <MoneyInput id="edit-budget" value={budget} onChange={setBudget} />
+      </div>
+      <ErrorNote message={error} />
+      <div className="modal-foot">
+        <button type="button" className="btn ghost" onClick={onCancel}>
+          Cancel
+        </button>
+        <button className="btn primary" disabled={busy}>
+          Save
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Spent against its budget when the category has one, else just what was spent. */
+function CategoryRow({ category }: { category: CategorySpent }) {
+  if (category.budget === null) {
+    return (
+      <>
+        <ColorDot color={category.color} />
+        <span className="grow title">{category.name}</span>
+        <span className={`amount ${category.spent ? "" : "muted"}`}>
+          {formatMoney(category.spent)}
+        </span>
+      </>
+    );
+  }
+  const status = budgetStatus(category.spent, category.budget);
+  return (
+    <>
+      <ColorDot color={category.color} />
+      <span className="grow">
+        <span className="title">{category.name}</span>
+        <span className="sub num">
+          {formatMoney(category.spent)} of {formatMoney(category.budget)}
+        </span>
+        <span className={`meter sm ${status.level}`}>
+          <span style={{ width: `${status.used}%` }} />
+        </span>
+      </span>
+      <span className={`pill ${PILL_CLASS[status.level]}`}>{status.label}</span>
+    </>
+  );
+}
+
+/** A period: its budget, what's spent, and its categories. */
+export function PeriodDashboard({
+  periodId,
+  back,
+  onStatusChange,
+}: {
+  periodId: number;
+  back?: { href: string; label: string };
+  /** Called after the period is closed or reopened. */
+  onStatusChange?: () => void;
+}) {
+  const { data, error, reload } = useLoad(`summary:${periodId}`, () =>
+    store.periodSummary(periodId),
+  );
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const action = useAction();
+  const confirm = useConfirm();
+  const router = useRouter();
+
+  if (error) {
+    return (
+      <Screen title="Month" back={back}>
+        <ErrorNote message={error} />
+      </Screen>
+    );
+  }
+  if (!data) return <Loading />;
+
+  const { period, categories } = data;
+  const open = period.status === "open";
+  const remaining = period.budget - period.spent;
+  const base = `/periods/${period.id}`;
+
+  async function setStatus(next: "close" | "reopen") {
+    if (next === "close") {
+      const confirmed = await confirm({
+        title: `Close ${period.name}?`,
+        message: "Its expenses will be locked. You can reopen it later.",
+        confirmLabel: "Close month",
+      });
+      if (!confirmed) return;
+    }
+    const done = await action.run(() =>
+      next === "close" ? store.closePeriod(period.id) : store.reopenPeriod(period.id),
+    );
+    if (done) {
+      reload();
+      onStatusChange?.();
+    }
+  }
+
+  async function remove() {
+    const confirmed = await confirm({
+      title: `Delete ${period.name}?`,
+      message:
+        period.spent > 0
+          ? `Its expenses (${formatMoney(period.spent)}) are deleted with it. This can't be undone.`
+          : "This can't be undone.",
+      confirmLabel: "Delete month",
+    });
+    if (confirmed && (await action.run(() => store.deletePeriod(period.id)))) {
+      router.push("/history");
+    }
+  }
+
+  return (
+    <Screen
+      title={period.name}
+      back={back}
+      subtitle={
+        <span className={`pill ${open ? "green" : ""}`}>{open ? "Open" : "Closed"}</span>
+      }
+      action={
+        open && (
+          <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+            <PlusIcon size={18} />
+            Add expense
+          </button>
+        )
+      }
+    >
+      <section className="hero">
+        <div>
+          <p className="label">Spent</p>
+          <p className="big">{formatMoney(period.spent)}</p>
+          <p className="of">of {formatMoney(period.budget)} budget</p>
+        </div>
+        <SplitMeter items={categories} budget={period.budget} />
+        <div className="hero-foot">
+          {remaining < 0 ? (
+            <span className="pill rose">Over by {formatMoney(-remaining)}</span>
+          ) : (
+            <span className="pill">{formatMoney(remaining)} left</span>
+          )}
+          <div className="actions">
+            {open && (
+              <button type="button" className="btn sm" onClick={() => setEditing(true)}>
+                <PencilIcon size={14} />
+                Edit budget
+              </button>
+            )}
+            {!open && (
+              <button type="button" className="btn sm" disabled={action.busy} onClick={remove}>
+                <TrashIcon size={14} />
+                Delete month
+              </button>
+            )}
+            {(open || period.canReopen) && (
+              <button
+                type="button"
+                className="btn sm"
+                disabled={action.busy}
+                onClick={() => setStatus(open ? "close" : "reopen")}
+              >
+                {open ? "Close month" : "Reopen"}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <ErrorNote message={action.error} />
+
+      <Modal open={editing && open} title="Edit budget" onClose={() => setEditing(false)}>
+        <BudgetForm
+          period={period}
+          onCancel={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false);
+            reload();
+          }}
+        />
+      </Modal>
+
+      <section className="card" aria-label="Categories">
+        {categories.length === 0 ? (
+          <div className="empty" style={{ borderTop: 0 }}>
+            <h2>No categories yet</h2>
+            <p>Create categories and subcategories to file expenses under.</p>
+            <Link href="/categories" className="btn">
+              Create categories
+            </Link>
+          </div>
+        ) : (
+          <ul>
+            {categories.map((category) => (
+              <li key={category.id}>
+                <Link href={`${base}/categories/${category.id}`} className="row row-link">
+                  <CategoryRow category={category} />
+                  <span className="chev">
+                    <ChevronIcon size={18} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <ExpenseDialog
+        open={adding}
+        periodId={period.id}
+        expense={null}
+        onClose={() => setAdding(false)}
+        onSaved={() => {
+          setAdding(false);
+          reload();
+        }}
+      />
+    </Screen>
+  );
+}
