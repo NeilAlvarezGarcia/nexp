@@ -57,8 +57,19 @@ npm --prefix api run db:generate # after changing api/src/db/schema.ts
 
 ## Deploying
 
-Only `web/` needs deploying. On Vercel, import the repository and set the project's Root
-Directory to `web`. It needs no environment variables and fits the free plan.
+`vercel.json` deploys the repository to Vercel as a project with services (a beta feature,
+available on the free plan). For now it has one service, `web`, public at `/`. Leave the
+project's Root Directory empty so Vercel reads that file. `web` needs no environment variables.
+
+The `api` service is left out until the web app uses it. To add it later:
+
+- add an `api` service (`"root": "api"`) and a rewrite from `/api/(.*)` to it, above the
+  catch-all;
+- give the API the same prefix (`app.setGlobalPrefix('api')` in `api/src/main.ts`), because
+  Vercel passes the path on unchanged;
+- point `DATABASE_URL` and `DATABASE_AUTH_TOKEN` at a hosted database (Turso): a local SQLite
+  file doesn't last on Vercel;
+- if the web server calls the API, declare a binding on `web`.
 
 ## PWA
 
