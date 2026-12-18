@@ -1,0 +1,423 @@
+import { COLOR_KEYS, type CategoryColor } from "./colors";
+import { toDay } from "../format";
+import { currentTranslations } from "../i18n";
+import { StoreError, type DataStore } from "./store";
+import type { CategorySpent, Expense, Period, SubcategorySpent } from "./types";
+
+// A DataStore kept in this browser's localStorage, as one JSON document.
+// It enforces the same rules as the API in `api/`.
+
+const KEY = "n-exp:v1";
+
+type PeriodRow = Omit<Period, "spent" | "canReopen">;
+type ExpenseRow = {
+  id: number;
+  periodId: number;
+  subcategoryId: number;
+  title: string;
+  amount: number;
+  /** Missing on expenses saved before a date could be chosen. */
+  date?: string;
+  createdAt: string;
+};
+// `budget` and `color` are missing on categories saved before they existed.
+type CategoryRow = { id: number; name: string; budget?: number | null; color?: CategoryColor };
+type SubcategoryRow = { id: number; categoryId: number; name: string; color?: CategoryColor };
+type Db = {
+  nextId: number;
+  periods: PeriodRow[];
+  categories: CategoryRow[];
+  subcategories: SubcategoryRow[];
+  expenses: ExpenseRow[];
+};
+
+/** The error messages, in the language the page is in. */
+const errors = () => currentTranslations().errors;
+
+function read(): Db {
+  const raw = localStorage.getItem(KEY);
+  if (raw) return JSON.parse(raw) as Db;
+  return { nextId: 1, periods: [], categories: [], subcategories: [], expenses: [] };
+}
+
+function write(db: Db): void {
+  localStorage.setItem(KEY, JSON.stringify(db));
+}
+
+function fail(message: string): never {
+  throw new StoreError(message);
+}
+
+function cleanName(name: string): string {
+  const clean = name.trim();
+  if (!clean) fail(errors().enterName);
+  return clean;
+}
+
+function wholeAmount(value: number, what: "budget" | "amount", min: number): number {
+  if (!Number.isInteger(value) || value < min) fail(errors()[`${what}Whole`]);
+  return value;
+}
+
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+const sum = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0);
+
+/** The one created last. */
+function isNewest(db: Db, row: PeriodRow): boolean {
+  return db.periods.every((p) => p.id <= row.id);
+}
+
+function withSpent(db: Db, row: PeriodRow): Period {
+  return {
+    ...row,
+    spent: sum(db.expenses.filter((e) => e.periodId === row.id)),
+    canReopen:
+      row.status === "closed" &&
+      isNewest(db, row) &&
+      !db.periods.some((p) => p.status === "open"),
+  };
+}
+
+function findPeriod(db: Db, id: number): PeriodRow {
+  return db.periods.find((p) => p.id === id) ?? fail(errors().monthNotFound);
+}
+
+function toExpense(db: Db, row: ExpenseRow): Expense {
+  const subcategory = db.subcategories.find((s) => s.id === row.subcategoryId)!;
+  const category = db.categories.find((c) => c.id === subcategory.categoryId)!;
+  return {
+    id: row.id,
+    periodId: row.periodId,
+    title: row.title,
+    amount: row.amount,
+    date: dateOf(row),
+    createdAt: row.createdAt,
+    subcategory: { id: subcategory.id, name: subcategory.name },
+    category: { id: category.id, name: category.name },
+  };
+}
+
+/** A category saved before colors existed gets one by its position. */
+function colorOf(db: Db, category: CategoryRow): CategoryColor {
+  return category.color ?? COLOR_KEYS[db.categories.indexOf(category) % COLOR_KEYS.length];
+}
+
+/** A subcategory saved before colors existed gets one by its position in its category. */
+function subcategoryColorOf(db: Db, subcategory: SubcategoryRow): CategoryColor {
+  if (subcategory.color) return subcategory.color;
+  const siblings = db.subcategories.filter((s) => s.categoryId === subcategory.categoryId);
+  return COLOR_KEYS[siblings.indexOf(subcategory) % COLOR_KEYS.length];
+}
+
+/** A random color, from those the category's subcategories don't have while any is free. */
+function randomSubcategoryColor(db: Db, categoryId: number): CategoryColor {
+  const taken = db.subcategories
+    .filter((s) => s.categoryId === categoryId)
+    .map((s) => subcategoryColorOf(db, s));
+  const free = COLOR_KEYS.filter((color) => !taken.includes(color));
+  const pool = free.length > 0 ? free : COLOR_KEYS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/** The color the fewest categories use, the first of them in palette order. */
+function leastUsedColor(db: Db): CategoryColor {
+  const uses = (color: CategoryColor) =>
+    db.categories.filter((category) => colorOf(db, category) === color).length;
+  return COLOR_KEYS.reduce((best, color) => (uses(color) < uses(best) ? color : best));
+}
+
+/** An expense saved before a date could be chosen happened the day it was entered. */
+function dateOf(row: ExpenseRow): string {
+  return row.date ?? toDay(new Date(row.createdAt));
+}
+
+function validDay(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const parsed = new Date(year, month - 1, day);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || toDay(parsed) !== date) fail(errors().chooseDate);
+  return date;
+}
+
+/** Where an expense sorts: by its day, then by when it was entered. Also the paging cursor. */
+const sortKey = (row: ExpenseRow) => `${dateOf(row)}#${String(row.id).padStart(12, "0")}`;
+const newestFirst = (a: ExpenseRow, b: ExpenseRow) => sortKey(b).localeCompare(sortKey(a));
+
+export const localStore: DataStore = {
+  async listPeriods() {
+    const db = read();
+    return db.periods.map((p) => withSpent(db, p)).sort((a, b) => b.id - a.id);
+  },
+
+  async openPeriod(input) {
+    const db = read();
+    if (db.periods.some((p) => p.status === "open")) fail(errors().anotherOpen);
+    const name = cleanName(input.name);
+    if (db.periods.some((p) => sameName(p.name, name))) fail(errors().alreadyExists(currentTranslations().periodName(name)));
+    const row: PeriodRow = {
+      id: db.nextId++,
+      name,
+      budget: wholeAmount(input.budget, "budget", 0),
+      status: "open",
+      openedAt: new Date().toISOString(),
+      closedAt: null,
+    };
+    db.periods.push(row);
+    write(db);
+    return withSpent(db, row);
+  },
+
+  async updatePeriod(id, changes) {
+    const db = read();
+    const row = findPeriod(db, id);
+    if (row.status !== "open") fail(errors().monthClosedBudget);
+    if (changes.name !== undefined) {
+      const name = cleanName(changes.name);
+      if (db.periods.some((p) => p.id !== id && sameName(p.name, name))) {
+        fail(errors().alreadyExists(currentTranslations().periodName(name)));
+      }
+      row.name = name;
+    }
+    if (changes.budget !== undefined) row.budget = wholeAmount(changes.budget, "budget", 0);
+    write(db);
+    return withSpent(db, row);
+  },
+
+  async closePeriod(id) {
+    const db = read();
+    const row = findPeriod(db, id);
+    if (row.status === "closed") fail(errors().alreadyClosed);
+    row.status = "closed";
+    row.closedAt = new Date().toISOString();
+    write(db);
+    return withSpent(db, row);
+  },
+
+  async deletePeriod(id) {
+    const db = read();
+    findPeriod(db, id);
+    db.periods = db.periods.filter((p) => p.id !== id);
+    db.expenses = db.expenses.filter((e) => e.periodId !== id);
+    write(db);
+  },
+
+  async reopenPeriod(id) {
+    const db = read();
+    const row = findPeriod(db, id);
+    if (row.status === "open") fail(errors().alreadyOpen);
+    if (db.periods.some((p) => p.status === "open")) fail(errors().anotherOpen);
+    if (!isNewest(db, row)) fail(errors().onlyLatest);
+    row.status = "open";
+    row.closedAt = null;
+    write(db);
+    return withSpent(db, row);
+  },
+
+  async periodSummary(periodId) {
+    const db = read();
+    const period = withSpent(db, findPeriod(db, periodId));
+    const inPeriod = db.expenses.filter((e) => e.periodId === periodId);
+    const categories: CategorySpent[] = db.categories
+      .map((category) => {
+        const ids = db.subcategories.filter((s) => s.categoryId === category.id).map((s) => s.id);
+        return {
+          id: category.id,
+          name: category.name,
+          color: colorOf(db, category),
+          budget: category.budget ?? null,
+          spent: sum(inPeriod.filter((e) => ids.includes(e.subcategoryId))),
+        };
+      })
+      .sort(byName);
+    return { period, categories };
+  },
+
+  async categoryDetail(periodId, categoryId) {
+    const db = read();
+    const period = withSpent(db, findPeriod(db, periodId));
+    const category = db.categories.find((c) => c.id === categoryId) ?? fail(errors().categoryNotFound);
+    const inPeriod = db.expenses.filter((e) => e.periodId === periodId);
+    const subcategories: SubcategorySpent[] = db.subcategories
+      .filter((s) => s.categoryId === categoryId)
+      .map((s) => ({
+        id: s.id,
+        name: s.name,
+        color: subcategoryColorOf(db, s),
+        spent: sum(inPeriod.filter((e) => e.subcategoryId === s.id)),
+      }))
+      .sort(byName);
+    return {
+      period,
+      category: {
+        id: category.id,
+        name: category.name,
+        color: colorOf(db, category),
+        budget: category.budget ?? null,
+        spent: subcategories.reduce((total, s) => total + s.spent, 0),
+      },
+      subcategories,
+    };
+  },
+
+  async listExpenses(periodId, { categoryId, limit = 50, before } = {}) {
+    const db = read();
+    findPeriod(db, periodId);
+    const inCategory = (e: ExpenseRow) =>
+      categoryId === undefined ||
+      db.subcategories.find((s) => s.id === e.subcategoryId)?.categoryId === categoryId;
+    const rows = db.expenses
+      .filter((e) => e.periodId === periodId && inCategory(e))
+      .filter((e) => before === undefined || sortKey(e) < before)
+      .sort(newestFirst);
+    const items = rows.slice(0, limit).map((row) => toExpense(db, row));
+    return { items, nextCursor: rows.length > limit ? sortKey(rows[limit - 1]) : null };
+  },
+
+  async createExpense(periodId, input) {
+    const db = read();
+    if (findPeriod(db, periodId).status !== "open") fail(errors().monthClosed);
+    if (!db.subcategories.some((s) => s.id === input.subcategoryId)) fail(errors().chooseSubcategory);
+    const title = input.title.trim();
+    if (!title) fail(errors().enterTitle);
+    const row: ExpenseRow = {
+      id: db.nextId++,
+      periodId,
+      subcategoryId: input.subcategoryId,
+      title,
+      amount: wholeAmount(input.amount, "amount", 1),
+      date: validDay(input.date),
+      createdAt: new Date().toISOString(),
+    };
+    db.expenses.push(row);
+    write(db);
+    return toExpense(db, row);
+  },
+
+  async updateExpense(id, input) {
+    const db = read();
+    const row = db.expenses.find((e) => e.id === id) ?? fail(errors().expenseNotFound);
+    if (findPeriod(db, row.periodId).status !== "open") fail(errors().monthClosed);
+    if (!db.subcategories.some((s) => s.id === input.subcategoryId)) fail(errors().chooseSubcategory);
+    const title = input.title.trim();
+    if (!title) fail(errors().enterTitle);
+    row.subcategoryId = input.subcategoryId;
+    row.title = title;
+    row.amount = wholeAmount(input.amount, "amount", 1);
+    row.date = validDay(input.date);
+    write(db);
+    return toExpense(db, row);
+  },
+
+  async deleteExpense(id) {
+    const db = read();
+    const row = db.expenses.find((e) => e.id === id) ?? fail(errors().expenseNotFound);
+    if (findPeriod(db, row.periodId).status !== "open") fail(errors().monthClosed);
+    db.expenses = db.expenses.filter((e) => e.id !== id);
+    write(db);
+  },
+
+  async listCategories() {
+    const db = read();
+    return db.categories
+      .map((category) => ({
+        id: category.id,
+        name: category.name,
+        color: colorOf(db, category),
+        budget: category.budget ?? null,
+        subcategories: db.subcategories
+          .filter((s) => s.categoryId === category.id)
+          .map((s) => ({ id: s.id, name: s.name, color: subcategoryColorOf(db, s) }))
+          .sort(byName),
+      }))
+      .sort(byName);
+  },
+
+  async createCategory(name) {
+    const db = read();
+    const clean = cleanName(name);
+    if (db.categories.some((c) => sameName(c.name, clean))) {
+      fail(errors().categoryNameExists);
+    }
+    const category = { id: db.nextId++, name: clean, budget: null, color: leastUsedColor(db) };
+    db.categories.push(category);
+    write(db);
+    return { ...category, subcategories: [] };
+  },
+
+  async renameCategory(id, name) {
+    const db = read();
+    const clean = cleanName(name);
+    const category = db.categories.find((c) => c.id === id) ?? fail(errors().categoryNotFound);
+    if (db.categories.some((c) => c.id !== id && sameName(c.name, clean))) {
+      fail(errors().categoryNameExists);
+    }
+    category.name = clean;
+    write(db);
+  },
+
+  async setCategoryColor(id, color) {
+    const db = read();
+    const category = db.categories.find((c) => c.id === id) ?? fail(errors().categoryNotFound);
+    if (!COLOR_KEYS.includes(color)) fail(errors().chooseColor);
+    // Pin every color first: an unsaved one depends on its position.
+    for (const other of db.categories) other.color = colorOf(db, other);
+    const used = new Set(db.categories.filter((c) => c.id !== id).map((c) => c.color));
+    // Each category gets its own color, until there are more categories than colors.
+    if (used.has(color) && used.size < COLOR_KEYS.length) {
+      fail(errors().colorUsed);
+    }
+    category.color = color;
+    write(db);
+  },
+
+  async setCategoryBudget(id, budget) {
+    const db = read();
+    const category = db.categories.find((c) => c.id === id) ?? fail(errors().categoryNotFound);
+    category.budget = budget === null ? null : wholeAmount(budget, "budget", 0);
+    write(db);
+  },
+
+  async deleteCategory(id) {
+    const db = read();
+    if (!db.categories.some((c) => c.id === id)) fail(errors().categoryNotFound);
+    const ids = db.subcategories.filter((s) => s.categoryId === id).map((s) => s.id);
+    if (db.expenses.some((e) => ids.includes(e.subcategoryId))) fail(errors().hasExpenses);
+    db.categories = db.categories.filter((c) => c.id !== id);
+    db.subcategories = db.subcategories.filter((s) => s.categoryId !== id);
+    write(db);
+  },
+
+  async createSubcategory(categoryId, name) {
+    const db = read();
+    const clean = cleanName(name);
+    if (!db.categories.some((c) => c.id === categoryId)) fail(errors().categoryNotFound);
+    if (db.subcategories.some((s) => s.categoryId === categoryId && sameName(s.name, clean))) {
+      fail(errors().subcategoryNameExists);
+    }
+    const color = randomSubcategoryColor(db, categoryId);
+    const subcategory = { id: db.nextId++, categoryId, name: clean, color };
+    db.subcategories.push(subcategory);
+    write(db);
+    return { id: subcategory.id, name: subcategory.name, color };
+  },
+
+  async renameSubcategory(id, name) {
+    const db = read();
+    const clean = cleanName(name);
+    const subcategory = db.subcategories.find((s) => s.id === id) ?? fail(errors().subcategoryNotFound);
+    const taken = db.subcategories.some(
+      (s) => s.id !== id && s.categoryId === subcategory.categoryId && sameName(s.name, clean),
+    );
+    if (taken) fail(errors().subcategoryNameExists);
+    subcategory.name = clean;
+    write(db);
+  },
+
+  async deleteSubcategory(id) {
+    const db = read();
+    if (!db.subcategories.some((s) => s.id === id)) fail(errors().subcategoryNotFound);
+    if (db.expenses.some((e) => e.subcategoryId === id)) fail(errors().hasExpenses);
+    db.subcategories = db.subcategories.filter((s) => s.id !== id);
+    write(db);
+  },
+};
