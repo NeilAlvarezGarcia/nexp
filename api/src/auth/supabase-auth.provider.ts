@@ -20,9 +20,9 @@ declare module '@nestjs/authentication' {
 }
 
 /**
- * Signs callers in with the access token Supabase Auth gave them, sent as
- * `Authorization: Bearer <token>`. The token is verified against the
- * project's public signing keys, so the API holds no secret.
+ * Signs callers in with the access token `POST /auth/sign-in` handed them,
+ * sent as `Authorization: Bearer <token>`. Supabase Auth issued it, and it is
+ * verified against the project's public signing keys.
  */
 @Injectable()
 export class SupabaseAuth extends JwtBearerProvider<User> {

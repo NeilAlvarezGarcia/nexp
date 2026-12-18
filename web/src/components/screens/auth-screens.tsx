@@ -1,16 +1,18 @@
 "use client";
 
-import type { AuthError } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useState } from "react";
-import { supabase } from "@/lib/auth/supabase";
+import { api, ApiError } from "@/lib/api";
+import { setSession, type Session } from "@/lib/auth/session";
 import type { Translations } from "@/lib/i18n";
 import { useAuth, useLinkRefused } from "../auth";
 import { useT } from "../i18n";
 import { ErrorNote, Loading, Screen } from "../ui";
 
-/** Supabase answers in English: the errors people actually hit are translated by their code. */
-function messageOf(error: AuthError, t: Translations): string {
+/** The API answers in English: the errors people actually hit are translated by their code. */
+function messageOf(error: unknown, t: Translations): string {
+  // The API couldn't be reached at all.
+  if (!(error instanceof ApiError)) return t.auth.errors.network;
   const known: Record<string, string> = {
     invalid_credentials: t.auth.errors.invalidCredentials,
     email_not_confirmed: t.auth.errors.emailNotConfirmed,
@@ -23,23 +25,26 @@ function messageOf(error: AuthError, t: Translations): string {
     email_address_invalid: t.auth.errors.invalidEmail,
     validation_failed: t.auth.errors.invalidEmail,
   };
-  return (error.code && known[error.code]) || error.message || t.somethingWrong;
+  if (error.code && known[error.code]) return known[error.code];
+  if (error.status === 429) return t.auth.errors.tooManyRequests;
+  // The API's own check of the form: only the email can fail it.
+  if (error.status === 400 && !error.code) return t.auth.errors.invalidEmail;
+  return error.message || t.somethingWrong;
 }
 
-/** Runs a Supabase Auth call from a form and keeps its error, translated, for display. */
+/** Runs an API call from a form and keeps its error, translated, for display. */
 function useAuthAction() {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  async function run(action: () => Promise<{ error: AuthError | null }>): Promise<boolean> {
+  async function run(action: () => Promise<unknown>): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
-      const { error } = await action();
-      if (error) setError(messageOf(error, t));
-      return !error;
-    } catch {
-      setError(t.auth.errors.network);
+      await action();
+      return true;
+    } catch (e) {
+      setError(messageOf(e, t));
       return false;
     } finally {
       setBusy(false);
@@ -148,7 +153,15 @@ export function SignInScreen() {
   // Once signed in, AuthProvider leads to Home.
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    void run(() => supabase().auth.signInWithPassword({ email, password }));
+    void run(async () => {
+      setSession(
+        await api<Session>("/auth/sign-in", {
+          method: "POST",
+          body: { email, password },
+          anonymous: true,
+        }),
+      );
+    });
   }
 
   return (
@@ -178,18 +191,16 @@ export function SignUpScreen() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    let signedIn = false;
-    const done = await run(async () => {
-      const { data, error } = await supabase().auth.signUp({
-        email,
-        password,
-        options: { emailRedirectTo: location.origin },
+    await run(async () => {
+      const { session } = await api<{ session: Session | null }>("/auth/sign-up", {
+        method: "POST",
+        body: { email, password },
+        anonymous: true,
       });
-      signedIn = data.session !== null;
-      return { error };
+      // With email confirmation on, there is no session until the link is opened.
+      if (session) setSession(session);
+      else setSent(true);
     });
-    // With email confirmation on, there is no session until the link is opened.
-    if (done && !signedIn) setSent(true);
   }
 
   return (
@@ -222,9 +233,7 @@ export function ResetPasswordScreen() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const done = await run(() =>
-      supabase().auth.resetPasswordForEmail(email, {
-        redirectTo: `${location.origin}/update-password`,
-      }),
+      api("/auth/reset-password", { method: "POST", body: { email }, anonymous: true }),
     );
     if (done) setSent(true);
   }
@@ -259,7 +268,10 @@ export function UpdatePasswordScreen() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (await run(() => supabase().auth.updateUser({ password }))) setSaved(true);
+    const done = await run(() =>
+      api("/auth/update-password", { method: "POST", body: { password } }),
+    );
+    if (done) setSaved(true);
   }
 
   if (status === "loading") return <Loading />;

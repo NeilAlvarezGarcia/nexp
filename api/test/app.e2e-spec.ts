@@ -42,6 +42,49 @@ function tokenFor(userId: string, claims: Record<string, unknown> = {}) {
   return `${body}.${signature.toString('base64url')}`;
 }
 
+/** What the API sent to Supabase Auth, latest last. */
+const sent: { method: string; path: string; query: URLSearchParams }[] = [];
+
+// Stands in for Supabase Auth's REST API: one account, a@b.co / right-password.
+async function supabaseAuth(input: RequestInfo | URL, init?: RequestInit) {
+  const url = new URL(input as string | URL);
+  const path = url.pathname.replace('/auth/v1', '');
+  const body = JSON.parse((init?.body as string) ?? '{}') as Record<
+    string,
+    string
+  >;
+  sent.push({ method: init?.method ?? 'GET', path, query: url.searchParams });
+  const refused = (status: number, error_code: string) =>
+    Response.json({ code: status, error_code, msg: error_code }, { status });
+  const session = () =>
+    Response.json({
+      access_token: tokenFor(ACCOUNT),
+      refresh_token: 'refresh-1',
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    });
+  await Promise.resolve();
+  if (path === '/token' && url.searchParams.get('grant_type') === 'password') {
+    return body.email === 'a@b.co' && body.password === 'right-password'
+      ? session()
+      : refused(400, 'invalid_credentials');
+  }
+  if (path === '/token') {
+    return body.refresh_token === 'refresh-1'
+      ? session()
+      : refused(400, 'refresh_token_not_found');
+  }
+  if (path === '/signup') {
+    return body.password.length < 8
+      ? refused(422, 'weak_password')
+      : Response.json({ id: ACCOUNT, email: body.email });
+  }
+  if (path === '/recover' || path === '/user') return Response.json({});
+  if (path === '/logout') return new Response(null, { status: 204 });
+  return refused(500, 'unexpected_failure');
+}
+const ACCOUNT = randomUUID();
+
 describe('Expense API (e2e)', () => {
   let app: INestApplication<App>;
   const user = randomUUID();
@@ -72,6 +115,8 @@ describe('Expense API (e2e)', () => {
         jwks: new JwksClient(`${ISSUER}/.well-known/jwks.json`, {
           fetch: () => Promise.resolve(Response.json(jwks)),
         }),
+        publishableKey: 'sb_publishable_test',
+        fetch: supabaseAuth,
       })
       .compile();
     app = moduleFixture.createNestApplication();
@@ -104,6 +149,88 @@ describe('Expense API (e2e)', () => {
     for (const token of refused) {
       await server.get('/periods').auth(token, { type: 'bearer' }).expect(401);
     }
+  });
+
+  it('signs users up, in and out through Supabase Auth', async () => {
+    const server = request(app.getHttpServer());
+
+    // Email confirmation is on: no session until the link is opened.
+    await server
+      .post('/auth/sign-up')
+      .set('Origin', 'http://localhost:3000')
+      .send({ email: ' New@B.co ', password: 'long-enough' })
+      .expect(201)
+      .expect({ session: null });
+    expect(sent.at(-1)?.query.get('redirect_to')).toBe('http://localhost:3000');
+    // Supabase's refusals keep their status and code.
+    const weak = await server
+      .post('/auth/sign-up')
+      .send({ email: 'new@b.co', password: 'short' })
+      .expect(422);
+    expect(weak.body.errorCode).toBe('weak_password');
+    await server
+      .post('/auth/sign-up')
+      .send({ email: 'not-an-email', password: 'long-enough' })
+      .expect(400);
+
+    const wrong = await server
+      .post('/auth/sign-in')
+      .send({ email: 'a@b.co', password: 'wrong' })
+      .expect(400);
+    expect(wrong.body.errorCode).toBe('invalid_credentials');
+
+    const session = (
+      await server
+        .post('/auth/sign-in')
+        .send({ email: 'a@b.co', password: 'right-password' })
+        .expect(200)
+    ).body;
+    expect(session).toEqual({
+      accessToken: expect.any(String),
+      refreshToken: 'refresh-1',
+      expiresAt: expect.any(Number),
+    });
+
+    // The session's token opens the rest of the API.
+    const signedIn = api(session.accessToken);
+    await signedIn.get('/periods').expect(200).expect([]);
+    await signedIn
+      .get('/auth/me')
+      .expect(200)
+      .expect({ id: ACCOUNT, email: 'someone@example.com' });
+
+    await server
+      .post('/auth/refresh')
+      .send({ refreshToken: 'refresh-1' })
+      .expect(200);
+    await server
+      .post('/auth/refresh')
+      .send({ refreshToken: 'spent' })
+      .expect(400);
+
+    // The reset link comes back to the site that asked, if it is ours.
+    await server
+      .post('/auth/reset-password')
+      .set('Origin', 'https://evil.example')
+      .send({ email: 'a@b.co' })
+      .expect(204);
+    expect(sent.at(-1)?.query.get('redirect_to')).toBe(
+      'http://localhost:3000/update-password',
+    );
+
+    await server
+      .post('/auth/update-password')
+      .send({ password: 'x' })
+      .expect(401);
+    await signedIn
+      .post('/auth/update-password')
+      .send({ password: 'another-password' })
+      .expect(204);
+    expect(sent.at(-1)).toMatchObject({ method: 'PUT', path: '/user' });
+
+    await server.post('/auth/sign-out').expect(401);
+    await signedIn.post('/auth/sign-out').expect(204);
+    expect(sent.at(-1)).toMatchObject({ method: 'POST', path: '/logout' });
   });
 
   it("keeps each user's data apart", async () => {

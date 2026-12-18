@@ -1,21 +1,21 @@
 "use client";
 
-import type { Session } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
+import { createContext, Suspense, useContext, useEffect, useSyncExternalStore } from "react";
+import { api, freshSession } from "@/lib/api";
 import {
-  createContext,
-  Suspense,
-  useContext,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-} from "react";
-import { authConfigured, linkRefused, supabase } from "@/lib/auth/supabase";
+  authConfigured,
+  getSession,
+  linkRefused,
+  setSession,
+  subscribeToSession,
+  type Session,
+} from "@/lib/auth/session";
 import { usePath } from "./i18n";
 import { Loading } from "./ui";
 
 type Auth =
-  /** Supabase isn't configured: the app runs without sign-in. */
+  /** No API to sign in with: the app runs without sign-in. */
   | { status: "off" }
   /** Reading the saved session. */
   | { status: "loading" }
@@ -24,7 +24,7 @@ type Auth =
 
 const AuthContext = createContext<Auth>({ status: "off" });
 
-/** Who is signed in. `session.access_token` is what the API takes as a Bearer token. */
+/** Who is signed in. Call the API with `api()`, which sends and renews the session's token. */
 export function useAuth(): Auth {
   return useContext(AuthContext);
 }
@@ -49,19 +49,39 @@ const EITHER = ["/update-password"];
 const within = (routes: string[], pathname: string) =>
   routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
 
-/** Keeps the Supabase session for everything below it. */
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [auth, setAuth] = useState<Auth>({ status: authConfigured ? "loading" : "off" });
+/** Ends the session here and, when it can be reached, at the API. */
+export async function signOut(): Promise<void> {
+  try {
+    await api("/auth/sign-out", { method: "POST" });
+  } catch {
+    // Offline, or the session was already over: signed out here all the same.
+  }
+  setSession(null);
+}
 
+const LOADING = "loading" as const;
+
+/** Keeps the session for everything below it. */
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  // "loading" while prerendering and hydrating: the session is this browser's.
+  const session = useSyncExternalStore<Session | null | typeof LOADING>(
+    subscribeToSession,
+    getSession,
+    () => LOADING,
+  );
+
+  // A session saved long ago is renewed as the app opens, or ended if it can't be.
   useEffect(() => {
-    if (!authConfigured) return;
-    // Fires once with the saved session, then on every sign-in, refresh and sign-out.
-    const { data } = supabase().auth.onAuthStateChange((_event, session) => {
-      setAuth(session ? { status: "signedIn", session } : { status: "signedOut" });
-    });
-    return () => data.subscription.unsubscribe();
+    if (authConfigured) void freshSession();
   }, []);
 
+  const auth: Auth = !authConfigured
+    ? { status: "off" }
+    : session === LOADING
+      ? { status: "loading" }
+      : session
+        ? { status: "signedIn", session }
+        : { status: "signedOut" };
   return <AuthContext value={auth}>{children}</AuthContext>;
 }
 

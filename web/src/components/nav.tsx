@@ -3,8 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { supabase } from "@/lib/auth/supabase";
-import { useAuth } from "./auth";
+import { signOut, useAuth } from "./auth";
 import { usePath, useT } from "./i18n";
 import { CalendarIcon, HomeIcon, TagIcon } from "./icons";
 
@@ -62,7 +61,7 @@ export function TopNav() {
           <button
             type="button"
             className="btn ghost sm signout"
-            onClick={() => void supabase().auth.signOut()}
+            onClick={() => void signOut()}
           >
             {t.auth.signOut}
           </button>

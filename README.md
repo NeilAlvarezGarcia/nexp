@@ -45,27 +45,32 @@ No screen changes.
 
 ## Signing in
 
-Sign-in is Supabase Auth, called from the browser (`web/src/lib/auth/supabase.ts`). The
-pages are `/sign-in`, `/sign-up`, `/reset-password` and `/update-password` (where the link
-in the reset email lands). Signed out, every other screen leads to `/sign-in`.
+The web app talks to the API only. The API keeps accounts in Supabase Auth and is the one
+that calls it: `POST /api/auth/sign-up`, `sign-in`, `refresh`, `sign-out`, `reset-password`
+and `update-password`. The browser keeps the session the API hands back
+(`web/src/lib/auth/session.ts`) and sends its access token on every call
+(`web/src/lib/api.ts`, which also renews it).
 
-Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `web/.env.local`
-(see `web/.env.example`). Without them the app runs with no sign-in at all. In the Supabase
-dashboard, add the site's address to Authentication > URL Configuration, so the links in
-its emails can come back to the app.
+The pages are `/sign-in`, `/sign-up`, `/reset-password` and `/update-password`. Signed out,
+every other screen leads to `/sign-in`. The links in Supabase's confirmation and reset
+emails come back to the app with the session in the URL, which the app picks up.
 
-## The API (not wired in yet)
+`NEXT_PUBLIC_API_URL` in `web/.env.local` is the API's address (`web/.env.example`).
+Without it the app runs with no sign-in at all. In the Supabase dashboard, add the site's
+address to Authentication > URL Configuration, or the email links won't come back to it.
 
-`api/` runs on the Supabase project's Postgres through Drizzle, and takes the access token
-Supabase Auth gives the browser: every route but `/health` needs `Authorization: Bearer
-<token>`, checked against the project's public signing keys. Each user has their own months,
-categories and expenses.
+## The API
 
-Copy `api/.env.example` to `api/.env` and fill in `SUPABASE_URL` and `DATABASE_URL`.
+`api/` runs on the Supabase project's Postgres through Drizzle. Every route but the
+sign-in ones and `/api/health` needs `Authorization: Bearer <access token>`, checked against
+the project's public signing keys. Each user has their own months, categories and expenses.
+
+Copy `api/.env.example` to `api/.env` and fill in `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+and `DATABASE_URL`.
 
 ```bash
 npm --prefix api run db:migrate  # creates the tables in Supabase; run after every schema change
-npm run dev:api                  # http://localhost:3001
+npm run dev:api                  # http://localhost:3001/api
 npm --prefix api run test:e2e    # the rules, on an in-memory Postgres: needs no Supabase
 npm --prefix api run db:generate # after changing api/src/db/schema.ts
 ```
@@ -73,24 +78,23 @@ npm --prefix api run db:generate # after changing api/src/db/schema.ts
 The tables have row level security on and no policies, so Supabase's own Data API can't
 reach them: only this API does.
 
-The API is behind the web app's store: it has no category budgets or colors, expense dates,
-expense editing or month deleting yet. They are needed before the web app can use it.
+Sign-in goes through the API, but the data doesn't yet: the web app still keeps it in the
+browser. The API has no category budgets or colors, expense dates, expense editing or month
+deleting, which are needed before the web app's store can move to it.
 
 ## Deploying
 
-`vercel.json` deploys the repository to Vercel as a project with services (a beta feature,
-available on the free plan). For now it has one service, `web`, public at `/`. Leave the
-project's Root Directory empty so Vercel reads that file. `web` needs the two
-`NEXT_PUBLIC_SUPABASE_*` variables for sign-in.
+`vercel.json` deploys the repository to Vercel as one project with two services (a beta
+feature): `web` at `/` and `api` at `/api`. Leave the project's Root Directory empty so
+Vercel reads that file. The API's routes carry the `/api` prefix themselves
+(`app.setGlobalPrefix('api')`), because Vercel passes the path on unchanged.
 
-The `api` service is left out until the web app uses it. To add it later:
+Environment variables are the project's, shared by both services:
 
-- add an `api` service (`"root": "api"`) and a rewrite from `/api/(.*)` to it, above the
-  catch-all;
-- give the API the same prefix (`app.setGlobalPrefix('api')` in `api/src/main.ts`), because
-  Vercel passes the path on unchanged;
-- set `SUPABASE_URL` and `DATABASE_URL` (the transaction pooler, port 6543) on it;
-- if the web server calls the API, declare a binding on `web`.
+- `NEXT_PUBLIC_API_URL`: `/api`
+- `WEB_ORIGIN`: the site's address, e.g. `https://nexp.vercel.app`
+- `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+- `DATABASE_URL`: the transaction pooler (port 6543)
 
 ## PWA
 
