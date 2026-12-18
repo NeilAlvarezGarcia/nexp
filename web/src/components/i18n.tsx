@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { createContext, useContext } from "react";
 import { DEFAULT_LOCALE, translations, type Locale, type Translations } from "@/lib/i18n";
 
@@ -13,4 +14,16 @@ export function I18nProvider({ locale, children }: { locale: Locale; children: R
 /** The app's text and formats in the user's language: `const t = useT()`. */
 export function useT(): Translations {
   return useContext(I18nContext);
+}
+
+/**
+ * The path as the browser shows it: "/history". While prerendering, the path
+ * is the one the proxy rewrote to ("/es/history"), so the language is taken
+ * off. Like `usePathname()`, it suspends on a dynamic route.
+ */
+export function usePath(): string {
+  const pathname = usePathname();
+  const prefix = `/${useT().locale}`;
+  if (pathname === prefix) return "/";
+  return pathname.startsWith(`${prefix}/`) ? pathname.slice(prefix.length) : pathname;
 }

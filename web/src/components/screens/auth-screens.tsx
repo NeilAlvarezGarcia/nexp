@@ -1,0 +1,300 @@
+"use client";
+
+import type { AuthError } from "@supabase/supabase-js";
+import Link from "next/link";
+import { useState } from "react";
+import { supabase } from "@/lib/auth/supabase";
+import type { Translations } from "@/lib/i18n";
+import { useAuth } from "../auth";
+import { useT } from "../i18n";
+import { ErrorNote, Loading, Screen } from "../ui";
+
+/** Supabase answers in English: the errors people actually hit are translated by their code. */
+function messageOf(error: AuthError, t: Translations): string {
+  const known: Record<string, string> = {
+    invalid_credentials: t.auth.errors.invalidCredentials,
+    email_not_confirmed: t.auth.errors.emailNotConfirmed,
+    user_already_exists: t.auth.errors.userExists,
+    email_exists: t.auth.errors.userExists,
+    weak_password: t.auth.errors.weakPassword,
+    same_password: t.auth.errors.samePassword,
+    over_email_send_rate_limit: t.auth.errors.tooManyRequests,
+    over_request_rate_limit: t.auth.errors.tooManyRequests,
+    email_address_invalid: t.auth.errors.invalidEmail,
+    validation_failed: t.auth.errors.invalidEmail,
+  };
+  return (error.code && known[error.code]) || error.message || t.somethingWrong;
+}
+
+/** Runs a Supabase Auth call from a form and keeps its error, translated, for display. */
+function useAuthAction() {
+  const t = useT();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function run(action: () => Promise<{ error: AuthError | null }>): Promise<boolean> {
+    setBusy(true);
+    setError(null);
+    try {
+      const { error } = await action();
+      if (error) setError(messageOf(error, t));
+      return !error;
+    } catch {
+      setError(t.auth.errors.network);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { run, error, busy };
+}
+
+function AuthCard({
+  title,
+  subtitle,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}) {
+  const t = useT();
+  const { status } = useAuth();
+  return (
+    <Screen title={title} subtitle={subtitle}>
+      <section className="card auth-card">
+        <div className="card-body">
+          {status === "off" ? <ErrorNote message={t.auth.notConfigured} /> : children}
+        </div>
+      </section>
+    </Screen>
+  );
+}
+
+function EmailField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useT();
+  return (
+    <div className="field">
+      <label htmlFor="auth-email">{t.auth.email}</label>
+      <input
+        id="auth-email"
+        className="input"
+        type="email"
+        autoComplete="email"
+        inputMode="email"
+        autoCapitalize="none"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+      />
+    </div>
+  );
+}
+
+const PASSWORD_MIN = 8;
+
+function PasswordField({
+  value,
+  onChange,
+  isNew = false,
+  label,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  /** A password being chosen: it has a minimum length, and password managers save it. */
+  isNew?: boolean;
+  label?: string;
+}) {
+  const t = useT();
+  return (
+    <div className="field">
+      <label htmlFor="auth-password">{label ?? t.auth.password}</label>
+      <input
+        id="auth-password"
+        className="input"
+        type="password"
+        autoComplete={isNew ? "new-password" : "current-password"}
+        minLength={isNew ? PASSWORD_MIN : undefined}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+      />
+      {isNew && <span className="hint">{t.auth.passwordHint(PASSWORD_MIN)}</span>}
+    </div>
+  );
+}
+
+/** A message that takes the form's place once there is nothing left to fill in. */
+function Sent({ message }: { message: string }) {
+  const t = useT();
+  return (
+    <div className="form">
+      <p className="notice" role="status">
+        {message}
+      </p>
+      <Link href="/sign-in" className="btn block">
+        {t.auth.backToSignIn}
+      </Link>
+    </div>
+  );
+}
+
+export function SignInScreen() {
+  const t = useT();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const { run, error, busy } = useAuthAction();
+
+  // Once signed in, AuthProvider leads to Home.
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    void run(() => supabase().auth.signInWithPassword({ email, password }));
+  }
+
+  return (
+    <AuthCard title={t.auth.signIn} subtitle={t.auth.signInSubtitle}>
+      <form className="form" onSubmit={submit}>
+        <EmailField value={email} onChange={setEmail} />
+        <PasswordField value={password} onChange={setPassword} />
+        <ErrorNote message={error} />
+        <button className="btn primary block" disabled={busy}>
+          {t.auth.signIn}
+        </button>
+        <p className="auth-links">
+          <Link href="/reset-password">{t.auth.forgotPassword}</Link>
+          <Link href="/sign-up">{t.auth.createAccount}</Link>
+        </p>
+      </form>
+    </AuthCard>
+  );
+}
+
+export function SignUpScreen() {
+  const t = useT();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [sent, setSent] = useState(false);
+  const { run, error, busy } = useAuthAction();
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    let signedIn = false;
+    const done = await run(async () => {
+      const { data, error } = await supabase().auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: location.origin },
+      });
+      signedIn = data.session !== null;
+      return { error };
+    });
+    // With email confirmation on, there is no session until the link is opened.
+    if (done && !signedIn) setSent(true);
+  }
+
+  return (
+    <AuthCard title={t.auth.signUp} subtitle={t.auth.signUpSubtitle}>
+      {sent ? (
+        <Sent message={t.auth.confirmSent(email)} />
+      ) : (
+        <form className="form" onSubmit={submit}>
+          <EmailField value={email} onChange={setEmail} />
+          <PasswordField value={password} onChange={setPassword} isNew />
+          <ErrorNote message={error} />
+          <button className="btn primary block" disabled={busy}>
+            {t.auth.signUp}
+          </button>
+          <p className="auth-links">
+            <Link href="/sign-in">{t.auth.haveAccount}</Link>
+          </p>
+        </form>
+      )}
+    </AuthCard>
+  );
+}
+
+export function ResetPasswordScreen() {
+  const t = useT();
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const { run, error, busy } = useAuthAction();
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const done = await run(() =>
+      supabase().auth.resetPasswordForEmail(email, {
+        redirectTo: `${location.origin}/update-password`,
+      }),
+    );
+    if (done) setSent(true);
+  }
+
+  return (
+    <AuthCard title={t.auth.resetPassword} subtitle={t.auth.resetSubtitle}>
+      {sent ? (
+        <Sent message={t.auth.resetSent(email)} />
+      ) : (
+        <form className="form" onSubmit={submit}>
+          <EmailField value={email} onChange={setEmail} />
+          <ErrorNote message={error} />
+          <button className="btn primary block" disabled={busy}>
+            {t.auth.sendResetLink}
+          </button>
+          <p className="auth-links">
+            <Link href="/sign-in">{t.auth.backToSignIn}</Link>
+          </p>
+        </form>
+      )}
+    </AuthCard>
+  );
+}
+
+/** Where the link in the reset email lands, already signed in by it: choose the new password. */
+export function UpdatePasswordScreen() {
+  const t = useT();
+  const { status } = useAuth();
+  const [password, setPassword] = useState("");
+  const [saved, setSaved] = useState(false);
+  const { run, error, busy } = useAuthAction();
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (await run(() => supabase().auth.updateUser({ password }))) setSaved(true);
+  }
+
+  if (status === "loading") return <Loading />;
+
+  return (
+    <AuthCard title={t.auth.newPassword} subtitle={t.auth.newPasswordSubtitle}>
+      {saved ? (
+        <div className="form">
+          <p className="notice" role="status">
+            {t.auth.passwordSaved}
+          </p>
+          <Link href="/" className="btn primary block">
+            {t.seed.goHome}
+          </Link>
+        </div>
+      ) : status === "signedOut" ? (
+        <div className="form">
+          <ErrorNote message={t.auth.linkExpired} />
+          <Link href="/reset-password" className="btn block">
+            {t.auth.sendResetLink}
+          </Link>
+        </div>
+      ) : (
+        <form className="form" onSubmit={submit}>
+          <PasswordField
+            value={password}
+            onChange={setPassword}
+            label={t.auth.newPassword}
+            isNew
+          />
+          <ErrorNote message={error} />
+          <button className="btn primary block" disabled={busy}>
+            {t.auth.savePassword}
+          </button>
+        </form>
+      )}
+    </AuthCard>
+  );
+}

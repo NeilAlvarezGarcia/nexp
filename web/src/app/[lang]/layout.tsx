@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { notFound } from "next/navigation";
+import { AuthGate, AuthProvider } from "@/components/auth";
 import { ConfirmProvider } from "@/components/dialog";
 import { I18nProvider } from "@/components/i18n";
 import { BottomNav, TopNav } from "@/components/nav";
@@ -49,9 +50,11 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         <I18nProvider locale={lang}>
           <ConfirmProvider>
             <div className="app">
-              <TopNav />
-              {children}
-              <BottomNav />
+              <AuthProvider>
+                <TopNav />
+                <AuthGate>{children}</AuthGate>
+                <BottomNav />
+              </AuthProvider>
             </div>
           </ConfirmProvider>
         </I18nProvider>

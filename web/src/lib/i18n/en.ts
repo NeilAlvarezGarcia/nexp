@@ -156,6 +156,44 @@ export const en = {
     goHome: "Go to Home",
   },
 
+  auth: {
+    signIn: "Sign in",
+    signInSubtitle: "Welcome back.",
+    signUp: "Create account",
+    signUpSubtitle: "Keep track of what you spend, month by month.",
+    signOut: "Sign out",
+    email: "Email",
+    password: "Password",
+    passwordHint: (min: number) => `At least ${min} characters.`,
+    forgotPassword: "Forgot your password?",
+    createAccount: "Create an account",
+    haveAccount: "I already have an account",
+    backToSignIn: "Back to sign in",
+    resetPassword: "Reset password",
+    resetSubtitle: "We'll email you a link to choose a new one.",
+    sendResetLink: "Send reset link",
+    resetSent: (email: string) =>
+      `If ${email} has an account, a link to reset its password is on its way. Check your inbox.`,
+    confirmSent: (email: string) =>
+      `Almost there. Open the link we sent to ${email} to confirm your account.`,
+    newPassword: "New password",
+    newPasswordSubtitle: "Choose the password you'll sign in with from now on.",
+    savePassword: "Save password",
+    passwordSaved: "Your password was changed.",
+    linkExpired: "This link is invalid or has expired. Ask for a new one.",
+    notConfigured: "Sign-in isn't set up for this app yet.",
+    errors: {
+      invalidCredentials: "Wrong email or password.",
+      emailNotConfirmed: "Confirm your email first: open the link we sent you.",
+      userExists: "This email already has an account. Sign in instead.",
+      weakPassword: "This password is too weak. Choose a longer one.",
+      samePassword: "Choose a password different from the current one.",
+      tooManyRequests: "Too many attempts. Wait a moment and try again.",
+      invalidEmail: "Enter a valid email address.",
+      network: "Couldn't reach the server. Check your connection and try again.",
+    },
+  },
+
   // What the store answers when a rule is broken.
   errors: {
     anotherOpen: "Another month is open. Close it first.",

@@ -668,6 +668,37 @@ body {
   font-size: 13px;
   font-weight: 500;
 }
+.notice {
+  padding: 12px 16px;
+  border: 1px solid var(--green-line);
+  background: var(--green-bg);
+  color: var(--green-ink);
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* ---- Sign-in pages: a narrow column in the middle of the screen */
+.content:has(.auth-card) {
+  flex: 1;
+  max-width: 484px;
+  justify-content: center;
+}
+.content:has(.auth-card) .page-head {
+  justify-content: center;
+  text-align: center;
+}
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.auth-links a:hover {
+  text-decoration: underline;
+}
 
 /* ---- Pop-ups */
 
@@ -737,6 +768,10 @@ body {
   }
   .tabs-nav {
     display: none;
+  }
+  /* The tabs moved to the bottom: sign out sits alone on the right. */
+  .signout {
+    margin-left: auto;
   }
   .bottom-nav {
     position: fixed;

@@ -43,23 +43,45 @@ The screens only talk to the `DataStore` interface in `web/src/lib/data/store.ts
 To move to a database, write a `DataStore` that calls the API and export it from `index.ts`.
 No screen changes.
 
+## Signing in
+
+Sign-in is Supabase Auth, called from the browser (`web/src/lib/auth/supabase.ts`). The
+pages are `/sign-in`, `/sign-up`, `/reset-password` and `/update-password` (where the link
+in the reset email lands). Signed out, every other screen leads to `/sign-in`.
+
+Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `web/.env.local`
+(see `web/.env.example`). Without them the app runs with no sign-in at all. In the Supabase
+dashboard, add the site's address to Authentication > URL Configuration, so the links in
+its emails can come back to the app.
+
 ## The API (not wired in yet)
 
-`api/` has the same rules and the same response shapes as the store, on SQLite through
-Drizzle. It runs on a local file by default, or on a hosted libSQL database (Turso) with
-`DATABASE_URL` and `DATABASE_AUTH_TOKEN`.
+`api/` runs on the Supabase project's Postgres through Drizzle, and takes the access token
+Supabase Auth gives the browser: every route but `/health` needs `Authorization: Bearer
+<token>`, checked against the project's public signing keys. Each user has their own months,
+categories and expenses.
+
+Copy `api/.env.example` to `api/.env` and fill in `SUPABASE_URL` and `DATABASE_URL`.
 
 ```bash
-npm run dev:api                  # http://localhost:3001, migrates data/app.db at startup
-npm --prefix api run test:e2e    # the period, category and expense rules
+npm --prefix api run db:migrate  # creates the tables in Supabase; run after every schema change
+npm run dev:api                  # http://localhost:3001
+npm --prefix api run test:e2e    # the rules, on an in-memory Postgres: needs no Supabase
 npm --prefix api run db:generate # after changing api/src/db/schema.ts
 ```
+
+The tables have row level security on and no policies, so Supabase's own Data API can't
+reach them: only this API does.
+
+The API is behind the web app's store: it has no category budgets or colors, expense dates,
+expense editing or month deleting yet. They are needed before the web app can use it.
 
 ## Deploying
 
 `vercel.json` deploys the repository to Vercel as a project with services (a beta feature,
 available on the free plan). For now it has one service, `web`, public at `/`. Leave the
-project's Root Directory empty so Vercel reads that file. `web` needs no environment variables.
+project's Root Directory empty so Vercel reads that file. `web` needs the two
+`NEXT_PUBLIC_SUPABASE_*` variables for sign-in.
 
 The `api` service is left out until the web app uses it. To add it later:
 
@@ -67,8 +89,7 @@ The `api` service is left out until the web app uses it. To add it later:
   catch-all;
 - give the API the same prefix (`app.setGlobalPrefix('api')` in `api/src/main.ts`), because
   Vercel passes the path on unchanged;
-- point `DATABASE_URL` and `DATABASE_AUTH_TOKEN` at a hosted database (Turso): a local SQLite
-  file doesn't last on Vercel;
+- set `SUPABASE_URL` and `DATABASE_URL` (the transaction pooler, port 6543) on it;
 - if the web server calls the API, declare a binding on `web`.
 
 ## PWA
