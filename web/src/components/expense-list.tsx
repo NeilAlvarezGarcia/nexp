@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { store, type Expense } from "@/lib/data";
-import { formatMoney } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
 import { useConfirm } from "./dialog";
 import { ExpenseDialog } from "./expense-dialog";
+import { useT } from "./i18n";
 import { ErrorNote, ExpenseRow, useAction } from "./ui";
 
 /**
@@ -37,6 +37,7 @@ export function ExpenseList({
   const [editing, setEditing] = useState<Expense | null>(null);
   const action = useAction();
   const confirm = useConfirm();
+  const t = useT();
 
   if (error) return <ErrorNote message={error} />;
   if (!page) return null;
@@ -52,9 +53,9 @@ export function ExpenseList({
 
   async function remove(expense: Expense) {
     const confirmed = await confirm({
-      title: "Delete this expense?",
-      message: `${expense.title}, ${formatMoney(expense.amount)}. This can't be undone.`,
-      confirmLabel: "Delete",
+      title: t.expense.deleteQuestion,
+      message: t.expense.deleteMessage(expense.title, t.money(expense.amount)),
+      confirmLabel: t.delete,
     });
     if (confirmed && (await action.run(() => store.deleteExpense(expense.id)))) changed();
   }
@@ -70,10 +71,10 @@ export function ExpenseList({
   return (
     <>
       <ErrorNote message={action.error} />
-      <section className="card" aria-label="Expenses">
+      <section className="card" aria-label={t.expense.expenses}>
         {items.length === 0 ? (
           <div className="empty" style={{ borderTop: 0 }}>
-            <p>No expenses in this category for this month.</p>
+            <p>{t.expense.none}</p>
           </div>
         ) : (
           <ul>
@@ -90,7 +91,7 @@ export function ExpenseList({
         {nextCursor !== null && (
           <div className="card-foot">
             <button type="button" className="btn ghost sm" disabled={action.busy} onClick={showMore}>
-              Show more
+              {t.expense.showMore}
             </button>
           </div>
         )}

@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { CATEGORY_COLORS, store, type Category } from "@/lib/data";
-import { formatMoney } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
 import { CategoryDialog } from "../category-dialog";
 import { useConfirm } from "../dialog";
+import { useT } from "../i18n";
 import { PencilIcon, PlusIcon, TrashIcon } from "../icons";
 import { ErrorNote, Loading, Screen, useAction } from "../ui";
 
@@ -25,6 +25,7 @@ function NameForm({
   onCancel?: () => void;
 }) {
   const [name, setName] = useState(initial);
+  const t = useT();
   return (
     <form
       className="inline-form"
@@ -46,7 +47,7 @@ function NameForm({
       <button className="btn sm">{submitLabel}</button>
       {onCancel && (
         <button type="button" className="btn ghost sm" onClick={onCancel}>
-          Cancel
+          {t.cancel}
         </button>
       )}
     </form>
@@ -64,12 +65,13 @@ function SubcategoryRow({
   onDelete: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const t = useT();
   if (editing) {
     return (
       <NameForm
-        label="Rename subcategory"
+        label={t.categories.renameSubcategory}
         initial={name}
-        submitLabel="Save"
+        submitLabel={t.save}
         onCancel={() => setEditing(false)}
         onSubmit={async (next) => {
           const saved = await onRename(next);
@@ -87,7 +89,7 @@ function SubcategoryRow({
       <button
         type="button"
         className="btn ghost sm icon-only"
-        aria-label={`Rename ${name}`}
+        aria-label={t.renameItem(name)}
         onClick={() => setEditing(true)}
       >
         <PencilIcon size={20} />
@@ -95,7 +97,7 @@ function SubcategoryRow({
       <button
         type="button"
         className="btn ghost sm icon-only"
-        aria-label={`Delete ${name}`}
+        aria-label={t.deleteItem(name)}
         onClick={onDelete}
       >
         <TrashIcon size={20} />
@@ -110,10 +112,11 @@ export function CategoriesScreen() {
   const [dialog, setDialog] = useState<{ category: Category | null } | null>(null);
   const action = useAction();
   const confirm = useConfirm();
+  const t = useT();
 
   if (error) {
     return (
-      <Screen title="Categories">
+      <Screen title={t.nav.categories}>
         <ErrorNote message={error} />
       </Screen>
     );
@@ -130,31 +133,29 @@ export function CategoriesScreen() {
   async function removeCategory(category: Category) {
     const count = category.subcategories.length;
     const confirmed = await confirm({
-      title: `Delete ${category.name}?`,
-      message: count
-        ? `Its ${count} ${count === 1 ? "subcategory goes" : "subcategories go"} with it.`
-        : undefined,
-      confirmLabel: "Delete",
+      title: t.deleteItemQuestion(category.name),
+      message: count ? t.categories.subcategoriesGo(count) : undefined,
+      confirmLabel: t.delete,
     });
     if (confirmed) await change(() => store.deleteCategory(category.id));
   }
 
   async function removeSubcategory(subcategory: { id: number; name: string }) {
     const confirmed = await confirm({
-      title: `Delete ${subcategory.name}?`,
-      confirmLabel: "Delete",
+      title: t.deleteItemQuestion(subcategory.name),
+      confirmLabel: t.delete,
     });
     if (confirmed) await change(() => store.deleteSubcategory(subcategory.id));
   }
 
   return (
     <Screen
-      title="Categories"
-      subtitle="Expenses are filed under a subcategory, inside a category."
+      title={t.nav.categories}
+      subtitle={t.categories.subtitle}
       action={
         <button type="button" className="btn primary" onClick={() => setDialog({ category: null })}>
           <PlusIcon size={18} />
-          Add category
+          {t.categories.add}
         </button>
       }
     >
@@ -163,8 +164,8 @@ export function CategoriesScreen() {
       {categories.length === 0 && (
         <section className="card">
           <div className="empty" style={{ borderTop: 0 }}>
-            <h2>No categories yet</h2>
-            <p>Start with one like Home or Food.</p>
+            <h2>{t.categories.none}</h2>
+            <p>{t.categories.noneHint}</p>
           </div>
         </section>
       )}
@@ -177,14 +178,14 @@ export function CategoriesScreen() {
               <h2>{category.name}</h2>
               <p className="num">
                 {category.budget === null
-                  ? "No budget"
-                  : `${formatMoney(category.budget)} budget per month`}
+                  ? t.categories.noBudget
+                  : t.categories.budgetOf(t.money(category.budget))}
               </p>
             </span>
             <button
               type="button"
               className="btn ghost sm icon-only"
-              aria-label={`Edit ${category.name}`}
+              aria-label={t.editItem(category.name)}
               onClick={() => setDialog({ category })}
             >
               <PencilIcon size={20} />
@@ -192,7 +193,7 @@ export function CategoriesScreen() {
             <button
               type="button"
               className="btn ghost sm icon-only"
-              aria-label={`Delete ${category.name}`}
+              aria-label={t.deleteItem(category.name)}
               onClick={() => removeCategory(category)}
             >
               <TrashIcon size={20} />
@@ -211,8 +212,8 @@ export function CategoriesScreen() {
           </ul>
           <div className="card-foot">
             <NameForm
-              label={`New subcategory in ${category.name}`}
-              submitLabel="Add"
+              label={t.categories.newSubcategoryIn(category.name)}
+              submitLabel={t.add}
               onSubmit={(name) => change(() => store.createSubcategory(category.id, name))}
             />
           </div>

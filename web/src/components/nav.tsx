@@ -4,22 +4,24 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import { useT } from "./i18n";
 import { CalendarIcon, HomeIcon, TagIcon } from "./icons";
 
 const TABS = [
-  { href: "/", label: "Home", icon: HomeIcon },
-  { href: "/history", label: "History", icon: CalendarIcon },
-  { href: "/categories", label: "Categories", icon: TagIcon },
-];
+  { href: "/", label: "home", icon: HomeIcon },
+  { href: "/history", label: "history", icon: CalendarIcon },
+  { href: "/categories", label: "categories", icon: TagIcon },
+] as const;
 
 function Tabs({ pathname }: { pathname: string | null }) {
+  const t = useT();
   return TABS.map(({ href, label, icon: TabIcon }) => {
     const active =
       pathname !== null && (href === "/" ? pathname === "/" : pathname.startsWith(href));
     return (
       <Link key={href} href={href} className="tab" aria-current={active ? "page" : undefined}>
         <TabIcon />
-        <span>{label}</span>
+        <span>{t.nav[label]}</span>
       </Link>
     );
   });
@@ -40,6 +42,7 @@ function NavTabs() {
 }
 
 export function TopNav() {
+  const t = useT();
   return (
     <header className="topnav">
       <div className="topnav-in">
@@ -47,7 +50,7 @@ export function TopNav() {
           <Image src="/icons/icon-192.png" alt="" width={32} height={32} priority />
           Nexp
         </Link>
-        <nav className="tabs-nav" aria-label="Main">
+        <nav className="tabs-nav" aria-label={t.nav.main}>
           <NavTabs />
         </nav>
       </div>
@@ -56,8 +59,9 @@ export function TopNav() {
 }
 
 export function BottomNav() {
+  const t = useT();
   return (
-    <nav className="bottom-nav" aria-label="Main">
+    <nav className="bottom-nav" aria-label={t.nav.main}>
       <NavTabs />
     </nav>
   );

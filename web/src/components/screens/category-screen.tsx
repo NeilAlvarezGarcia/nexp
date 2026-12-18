@@ -5,10 +5,10 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { budgetStatus, PILL_CLASS } from "@/lib/budget";
 import { store } from "@/lib/data";
-import { formatMoney } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
 import { ExpenseDialog } from "../expense-dialog";
 import { ExpenseList } from "../expense-list";
+import { useT } from "../i18n";
 import { PlusIcon } from "../icons";
 import { ColorDot, ErrorNote, Loading, Screen, SplitMeter } from "../ui";
 
@@ -23,11 +23,15 @@ export function CategoryScreen() {
   const [adding, setAdding] = useState(false);
   // Bumped after an expense is added, to load the list below again.
   const [listVersion, setListVersion] = useState(0);
-  const back = { href: `/periods/${periodId}`, label: data?.period.name ?? "Month" };
+  const t = useT();
+  const back = {
+    href: `/periods/${periodId}`,
+    label: data ? t.periodName(data.period.name) : t.period.month,
+  };
 
   if (error) {
     return (
-      <Screen title="Category" back={back}>
+      <Screen title={t.category.category} back={back}>
         <ErrorNote message={error} />
       </Screen>
     );
@@ -35,7 +39,7 @@ export function CategoryScreen() {
   if (!data) return <Loading />;
 
   const { category, subcategories } = data;
-  const status = category.budget === null ? null : budgetStatus(category.spent, category.budget);
+  const status = category.budget === null ? null : budgetStatus(category.spent, category.budget, t);
   const open = data.period.status === "open";
 
   return (
@@ -46,17 +50,17 @@ export function CategoryScreen() {
         open && (
           <button type="button" className="btn primary" onClick={() => setAdding(true)}>
             <PlusIcon size={18} />
-            Add expense
+            {t.expense.add}
           </button>
         )
       }
     >
       <section className="hero">
         <div>
-          <p className="label">Spent</p>
-          <p className="big">{formatMoney(category.spent)}</p>
+          <p className="label">{t.budget.spent}</p>
+          <p className="big">{t.money(category.spent)}</p>
           {category.budget !== null && (
-            <p className="of">of {formatMoney(category.budget)} budget</p>
+            <p className="of">{t.budget.ofBudget(t.money(category.budget))}</p>
           )}
         </div>
         <SplitMeter items={subcategories} budget={category.budget} />
@@ -70,13 +74,13 @@ export function CategoryScreen() {
 
       <section className="card">
         <div className="card-head">
-          <h2>Subcategories</h2>
+          <h2>{t.category.subcategories}</h2>
         </div>
         {subcategories.length === 0 ? (
           <div className="empty">
-            <p>This category has no subcategories yet.</p>
+            <p>{t.category.noSubcategories}</p>
             <Link href="/categories" className="btn">
-              Add subcategories
+              {t.category.addSubcategories}
             </Link>
           </div>
         ) : (
@@ -86,7 +90,7 @@ export function CategoryScreen() {
                 <ColorDot color={subcategory.color} />
                 <span className="grow title">{subcategory.name}</span>
                 <span className={`amount ${subcategory.spent ? "" : "muted"}`}>
-                  {formatMoney(subcategory.spent)}
+                  {t.money(subcategory.spent)}
                 </span>
               </li>
             ))}

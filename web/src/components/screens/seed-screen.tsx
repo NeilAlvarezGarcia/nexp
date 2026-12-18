@@ -4,6 +4,7 @@ import Link from "next/link";
 import { store } from "@/lib/data";
 import { loadSampleData } from "@/lib/data/sample-data";
 import { useLoad } from "@/lib/use-load";
+import { useT } from "../i18n";
 import { ErrorNote, Loading, Screen } from "../ui";
 
 // React runs effects twice in development. Sharing one run keeps the second
@@ -13,10 +14,11 @@ let loading: Promise<boolean> | undefined;
 /** Development only: fills an empty app with sample data to try it out. */
 export function SeedScreen() {
   const { data: loaded, error } = useLoad("seed", () => (loading ??= loadSampleData(store)));
+  const t = useT();
 
   if (error) {
     return (
-      <Screen title="Sample data">
+      <Screen title={t.seed.title}>
         <ErrorNote message={error} />
       </Screen>
     );
@@ -25,15 +27,11 @@ export function SeedScreen() {
 
   return (
     <Screen
-      title="Sample data"
-      subtitle={
-        loaded
-          ? "Loaded: a closed November and an open December."
-          : "Nothing was changed: this browser already has data, and sample data only loads into an empty app."
-      }
+      title={t.seed.title}
+      subtitle={loaded ? t.seed.loaded : t.seed.unchanged}
     >
       <Link href="/" className="btn primary">
-        Go to Home
+        {t.seed.goHome}
       </Link>
     </Screen>
   );

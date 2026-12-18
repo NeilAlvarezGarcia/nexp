@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { budgetStatus, PILL_CLASS } from "@/lib/budget";
 import { store, type Expense } from "@/lib/data";
-import { formatMoney, toDay } from "@/lib/format";
+import { toDay } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
 import { Modal, useNotify } from "./dialog";
+import { useT } from "./i18n";
 import { ErrorNote, MoneyInput, useAction } from "./ui";
 
 /** Mounted each time the pop-up opens, so it always starts from the expense. */
@@ -38,9 +39,10 @@ function ExpenseForm({
   const [date, setDate] = useState(() => expense?.date ?? toDay(new Date()));
   const action = useAction();
   const notify = useNotify();
+  const t = useT();
 
   if (error) return <ErrorNote message={error} />;
-  if (!data) return <p className="muted">Loading…</p>;
+  if (!data) return <p className="muted">{t.loading}</p>;
 
   const groups = data.categories.filter(
     (category) =>
@@ -51,15 +53,15 @@ function ExpenseForm({
       <div className="form">
         <p>
           {categoryId === undefined
-            ? "Every expense goes under a subcategory, inside a category. Create one first."
-            : "This category has no subcategories yet. Add one first."}
+            ? t.expense.needSubcategory
+            : t.expense.needSubcategoryHere}
         </p>
         <div className="modal-foot">
           <button type="button" className="btn ghost" onClick={onCancel}>
-            Cancel
+            {t.cancel}
           </button>
           <Link href="/categories" className="btn primary">
-            Create categories
+            {t.period.createCategories}
           </Link>
         </div>
       </div>
@@ -81,7 +83,7 @@ function ExpenseForm({
     (data.spent.find((category) => category.id === chosen?.id)?.spent ?? 0) -
     (sameCategory ? expense.amount : 0);
   const spentAfter = spentBefore + (amount ?? 0);
-  const status = chosen && chosen.budget !== null ? budgetStatus(spentAfter, chosen.budget) : null;
+  const status = chosen && chosen.budget !== null ? budgetStatus(spentAfter, chosen.budget, t) : null;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -95,8 +97,13 @@ function ExpenseForm({
     const addedSpending = !sameCategory || input.amount > (expense?.amount ?? 0);
     if (chosen && chosen.budget !== null && status?.level === "over" && addedSpending) {
       await notify({
-        title: `${chosen.name} is over budget`,
-        message: `You've spent ${formatMoney(spentAfter)} of its ${formatMoney(chosen.budget)} budget: ${formatMoney(-status.remaining)} over. Don't spend more on ${chosen.name} this month.`,
+        title: t.expense.overTitle(chosen.name),
+        message: t.expense.overMessage(
+          t.money(spentAfter),
+          t.money(chosen.budget),
+          t.money(-status.remaining),
+          chosen.name,
+        ),
       });
     }
   }
@@ -104,7 +111,7 @@ function ExpenseForm({
   return (
     <form className="form" onSubmit={submit}>
       <div className="field">
-        <label htmlFor="expense-subcategory">Subcategory</label>
+        <label htmlFor="expense-subcategory">{t.expense.subcategory}</label>
         <select
           id="expense-subcategory"
           className="input"
@@ -113,7 +120,7 @@ function ExpenseForm({
           required
         >
           <option value="" disabled>
-            Choose one
+            {t.expense.chooseOne}
           </option>
           {groups.map((category) => (
             <optgroup key={category.id} label={category.name}>
@@ -127,19 +134,19 @@ function ExpenseForm({
         </select>
       </div>
       <div className="field">
-        <label htmlFor="expense-title">Title</label>
+        <label htmlFor="expense-title">{t.expense.title}</label>
         <input
           id="expense-title"
           className="input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={120}
-          placeholder="What was it?"
+          placeholder={t.expense.titlePlaceholder}
           required
         />
       </div>
       <div className="field">
-        <label htmlFor="expense-amount">Amount</label>
+        <label htmlFor="expense-amount">{t.expense.amount}</label>
         <MoneyInput id="expense-amount" value={amount} onChange={setAmount} />
         {chosen && status && (
           <span className="budget-hint">
@@ -147,14 +154,14 @@ function ExpenseForm({
               {chosen.name}: {status.label}
             </span>
             <span className="hint">
-              {amount ? "With this expense. " : ""}
+              {amount ? t.expense.withThis : ""}
               {status.advice}
             </span>
           </span>
         )}
       </div>
       <div className="field">
-        <label htmlFor="expense-date">Date</label>
+        <label htmlFor="expense-date">{t.expense.date}</label>
         <input
           id="expense-date"
           type="date"
@@ -167,10 +174,10 @@ function ExpenseForm({
       <ErrorNote message={action.error} />
       <div className="modal-foot">
         <button type="button" className="btn ghost" onClick={onCancel}>
-          Cancel
+          {t.cancel}
         </button>
         <button className="btn primary" disabled={action.busy}>
-          {expense ? "Save" : "Add expense"}
+          {expense ? t.save : t.expense.add}
         </button>
       </div>
     </form>
@@ -198,8 +205,9 @@ export function ExpenseDialog({
   /** After a save. The pop-up should be closed and the screen reloaded. */
   onSaved: () => void;
 }) {
+  const t = useT();
   return (
-    <Modal open={open} title={expense ? "Edit expense" : "Add expense"} onClose={onClose}>
+    <Modal open={open} title={expense ? t.expense.edit : t.expense.add} onClose={onClose}>
       <ExpenseForm
         periodId={periodId}
         categoryId={categoryId}

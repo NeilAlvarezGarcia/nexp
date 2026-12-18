@@ -2,7 +2,7 @@
 // - Page navigations: network first, falling back to the offline page.
 // - Build assets and icons: cache first (their URLs change when they do).
 // Bump VERSION to drop old caches after changing this file's caching rules.
-const VERSION = "v3";
+const VERSION = "v4";
 const CACHE = `n-exp-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png"];

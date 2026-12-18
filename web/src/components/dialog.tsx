@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useT } from "./i18n";
 
 /**
  * A pop-up over the page. Built on <dialog>, so focus stays inside it, Escape
@@ -98,6 +99,7 @@ export function useNotify(): Notify {
 }
 
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const [request, setRequest] = useState<{
     title: string;
     message?: React.ReactNode;
@@ -111,14 +113,14 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     () => ({
       confirm: (options: ConfirmOptions) =>
         new Promise<boolean>((resolve) =>
-          setRequest({ ...options, cancelLabel: options.cancelLabel ?? "Cancel", resolve }),
+          setRequest({ ...options, cancelLabel: options.cancelLabel ?? t.cancel, resolve }),
         ),
       notify: ({ title, message, okLabel }: NoticeOptions) =>
         new Promise<void>((resolve) =>
-          setRequest({ title, message, confirmLabel: okLabel ?? "Got it", resolve: () => resolve() }),
+          setRequest({ title, message, confirmLabel: okLabel ?? t.gotIt, resolve: () => resolve() }),
         ),
     }),
-    [],
+    [t],
   );
 
   function answer(confirmed: boolean) {

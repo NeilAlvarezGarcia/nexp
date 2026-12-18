@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { errorMessage, formatDay, formatMoney, parseMoney } from "@/lib/format";
+import { errorMessage, parseMoney } from "@/lib/format";
 import { CATEGORY_COLORS, type CategoryColor, type Expense } from "@/lib/data";
+import { useT } from "./i18n";
 import { BackIcon, PencilIcon, TrashIcon } from "./icons";
 
 export function Screen({
@@ -47,18 +48,19 @@ type Colored = { id: number; name: string; spent: number; color: CategoryColor }
  * or past it, the segments fill the whole bar.
  */
 export function SplitMeter({ items, budget }: { items: Colored[]; budget: number | null }) {
+  const t = useT();
   const spent = items.reduce((total, item) => total + item.spent, 0);
   const whole = Math.max(budget ?? 0, spent);
   const segments = items.filter((item) => item.spent > 0);
   const summary = segments.length
-    ? segments.map((item) => `${item.name} ${formatMoney(item.spent)}`).join(", ")
-    : "Nothing spent yet";
+    ? segments.map((item) => `${item.name} ${t.money(item.spent)}`).join(", ")
+    : t.budget.nothingSpent;
   return (
-    <div className="meter split" role="img" aria-label={`Spent: ${summary}`}>
+    <div className="meter split" role="img" aria-label={t.budget.spentSummary(summary)}>
       {segments.map((item) => (
         <span
           key={item.id}
-          title={`${item.name}: ${formatMoney(item.spent)}`}
+          title={`${item.name}: ${t.money(item.spent)}`}
           style={{
             width: `${(item.spent / whole) * 100}%`,
             background: CATEGORY_COLORS[item.color],
@@ -75,9 +77,10 @@ export function ColorDot({ color }: { color: CategoryColor }) {
 }
 
 export function Loading() {
+  const t = useT();
   return (
     <main className="content">
-      <p className="muted">Loading…</p>
+      <p className="muted">{t.loading}</p>
     </main>
   );
 }
@@ -94,6 +97,7 @@ export function ErrorNote({ message }: { message?: string | null }) {
 export function useAction() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const t = useT();
   async function run(action: () => Promise<unknown>): Promise<boolean> {
     setBusy(true);
     setError(null);
@@ -101,7 +105,7 @@ export function useAction() {
       await action();
       return true;
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorMessage(e, t.somethingWrong));
       return false;
     } finally {
       setBusy(false);
@@ -122,6 +126,7 @@ export function MoneyInput({
   onChange: (value: number | null) => void;
   placeholder?: string;
 }) {
+  const t = useT();
   return (
     <input
       id={id}
@@ -129,7 +134,7 @@ export function MoneyInput({
       inputMode="numeric"
       autoComplete="off"
       placeholder={placeholder ?? "$0"}
-      value={value === null ? "" : formatMoney(value)}
+      value={value === null ? "" : t.money(value)}
       onChange={(e) => onChange(parseMoney(e.target.value))}
     />
   );
@@ -145,20 +150,21 @@ export function ExpenseRow({
   onEdit?: () => void;
   onDelete?: () => void;
 }) {
+  const t = useT();
   return (
     <li className="row">
       <span className="grow">
         <span className="title">{expense.title}</span>
         <span className="sub">
-          {expense.category.name} · {expense.subcategory.name} · {formatDay(expense.date)}
+          {expense.category.name} · {expense.subcategory.name} · {t.day(expense.date)}
         </span>
       </span>
-      <span className="amount">{formatMoney(expense.amount)}</span>
+      <span className="amount">{t.money(expense.amount)}</span>
       {onEdit && (
         <button
           type="button"
           className="btn ghost sm icon-only"
-          aria-label={`Edit ${expense.title}`}
+          aria-label={t.editItem(expense.title)}
           onClick={onEdit}
         >
           <PencilIcon size={20} />
@@ -168,7 +174,7 @@ export function ExpenseRow({
         <button
           type="button"
           className="btn ghost sm icon-only"
-          aria-label={`Delete ${expense.title}`}
+          aria-label={t.deleteItem(expense.title)}
           onClick={onDelete}
         >
           <TrashIcon size={20} />

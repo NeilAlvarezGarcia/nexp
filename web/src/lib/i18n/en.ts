@@ -1,0 +1,186 @@
+import type { CategoryColor } from "@/lib/data/colors";
+
+/** Every piece of text the app shows, in English. `es.ts` has the same keys. */
+export const en = {
+  description: "Track your expenses",
+  loading: "Loading…",
+  cancel: "Cancel",
+  save: "Save",
+  delete: "Delete",
+  add: "Add",
+  done: "Done",
+  gotIt: "Got it",
+  somethingWrong: "Something went wrong.",
+  cantUndo: "This can't be undone.",
+  editItem: (name: string) => `Edit ${name}`,
+  deleteItem: (name: string) => `Delete ${name}`,
+  renameItem: (name: string) => `Rename ${name}`,
+  deleteItemQuestion: (name: string) => `Delete ${name}?`,
+
+  nav: { main: "Main", home: "Home", history: "History", categories: "Categories" },
+
+  budget: {
+    budget: "Budget",
+    spent: "Spent",
+    spentSummary: (summary: string) => `Spent: ${summary}`,
+    nothingSpent: "Nothing spent yet",
+    of: (spent: string, budget: string) => `${spent} of ${budget}`,
+    ofBudget: (budget: string) => `of ${budget} budget`,
+    ofBudgeted: (budget: string) => `of ${budget} budgeted`,
+    left: (amount: string) => `${amount} left`,
+    overBy: (amount: string) => `Over by ${amount}`,
+    adviceOver: "Over budget. Don't spend more here this month.",
+    adviceUsedUp: "The budget is used up. Don't spend more here this month.",
+    adviceCareful: "Almost used up. Spend here only if you need to.",
+    adviceOk: "On track. You're good to spend from this budget.",
+  },
+
+  home: {
+    noOpenMonth: "No open month",
+    openOne: "Open one to start tracking what you spend.",
+    openAMonth: "Open a month",
+    pickMonth: "Pick the month and set a budget for it.",
+    month: "Month",
+    alreadyExists: " (already exists)",
+    year: (year: number) => `Year ${year}`,
+    changeLater: "You can change it later.",
+    open: (name: string) => `Open ${name}`,
+  },
+
+  period: {
+    month: "Month",
+    open: "Open",
+    closed: "Closed",
+    budgetFor: (name: string) => `Budget for ${name}`,
+    editBudget: "Edit budget",
+    closeQuestion: (name: string) => `Close ${name}?`,
+    closeMessage: "Its expenses will be locked. You can reopen it later.",
+    closeMonth: "Close month",
+    reopen: "Reopen",
+    deleteMonth: "Delete month",
+    deleteWithExpenses: (amount: string) =>
+      `Its expenses (${amount}) are deleted with it. This can't be undone.`,
+    noCategories: "No categories yet",
+    noCategoriesHint: "Create categories and subcategories to file expenses under.",
+    createCategories: "Create categories",
+  },
+
+  category: {
+    category: "Category",
+    subcategories: "Subcategories",
+    noSubcategories: "This category has no subcategories yet.",
+    addSubcategories: "Add subcategories",
+  },
+
+  expense: {
+    expenses: "Expenses",
+    add: "Add expense",
+    edit: "Edit expense",
+    deleteQuestion: "Delete this expense?",
+    deleteMessage: (title: string, amount: string) =>
+      `${title}, ${amount}. This can't be undone.`,
+    none: "No expenses in this category for this month.",
+    showMore: "Show more",
+    needSubcategory: "Every expense goes under a subcategory, inside a category. Create one first.",
+    needSubcategoryHere: "This category has no subcategories yet. Add one first.",
+    subcategory: "Subcategory",
+    chooseOne: "Choose one",
+    title: "Title",
+    titlePlaceholder: "What was it?",
+    amount: "Amount",
+    date: "Date",
+    withThis: "With this expense. ",
+    overTitle: (category: string) => `${category} is over budget`,
+    overMessage: (spent: string, budget: string, over: string, category: string) =>
+      `You've spent ${spent} of its ${budget} budget: ${over} over. Don't spend more on ${category} this month.`,
+  },
+
+  categories: {
+    subtitle: "Expenses are filed under a subcategory, inside a category.",
+    add: "Add category",
+    new: "New category",
+    none: "No categories yet",
+    noneHint: "Start with one like Home or Food.",
+    name: "Name",
+    namePlaceholder: "Home, Food…",
+    color: "Color",
+    colorUsedBy: (owner: string) => `Used by ${owner}`,
+    colorTaken: (color: string, owner: string) => `${color}, used by ${owner}`,
+    fadedColors: "Faded colors belong to other categories.",
+    budgetPerMonth: "Budget per month",
+    noBudget: "No budget",
+    budgetOptional: "Optional. Leave it empty for no budget.",
+    budgetOf: (amount: string) => `${amount} budget per month`,
+    subcategoriesGo: (count: number) =>
+      `Its ${count} ${count === 1 ? "subcategory goes" : "subcategories go"} with it.`,
+    renameSubcategory: "Rename subcategory",
+    newSubcategoryIn: (category: string) => `New subcategory in ${category}`,
+  },
+
+  colors: {
+    blue: "blue",
+    orange: "orange",
+    teal: "teal",
+    pink: "pink",
+    yellow: "yellow",
+    violet: "violet",
+    green: "green",
+    red: "red",
+    cyan: "cyan",
+    lime: "lime",
+    brown: "brown",
+    slate: "slate",
+  } satisfies Record<CategoryColor, string>,
+
+  history: {
+    subtitle: "Your closed months, a year at a time.",
+    previousYear: "Previous year",
+    nextYear: "Next year",
+    summaryOf: (year: number) => `${year} summary`,
+    monthsOf: (year: number) => `${year} months`,
+    none: (year: number) => `No history in ${year}.`,
+    yearlySummary: "Yearly summary",
+    seeSubcategories: (category: string, year: number) =>
+      `${category}: see its subcategories in ${year}`,
+    categoryIn: (category: string, year: number) => `${category} in ${year}`,
+    spentOver: (amount: string, months: number) =>
+      `${amount} spent over ${months} closed ${months === 1 ? "month" : "months"}.`,
+    range: (from: string, to: string) => `${from} to ${to}`,
+  },
+
+  seed: {
+    title: "Sample data",
+    loaded: "Loaded: a closed November and an open December.",
+    unchanged:
+      "Nothing was changed: this browser already has data, and sample data only loads into an empty app.",
+    goHome: "Go to Home",
+  },
+
+  // What the store answers when a rule is broken.
+  errors: {
+    anotherOpen: "Another month is open. Close it first.",
+    monthClosed: "This month is closed. Reopen it to change its expenses.",
+    monthClosedBudget: "This month is closed. Its budget can't be changed.",
+    alreadyClosed: "This month is already closed.",
+    alreadyOpen: "This month is already open.",
+    onlyLatest: "Only the latest month can be reopened.",
+    hasExpenses: "It has expenses. Delete them first, or rename it instead.",
+    alreadyExists: (name: string) => `${name} already exists.`,
+    enterName: "Enter a name.",
+    enterTitle: "Enter a title.",
+    chooseDate: "Choose a date.",
+    chooseSubcategory: "Choose a subcategory.",
+    chooseColor: "Choose one of the colors.",
+    budgetWhole: "The budget must be a whole number.",
+    amountWhole: "The amount must be a whole number.",
+    monthNotFound: "Month not found.",
+    categoryNotFound: "Category not found.",
+    subcategoryNotFound: "Subcategory not found.",
+    expenseNotFound: "Expense not found.",
+    categoryNameExists: "A category with this name exists.",
+    subcategoryNameExists: "This category has a subcategory with this name.",
+    colorUsed: "Another category uses this color.",
+  },
+};
+
+export type Messages = typeof en;

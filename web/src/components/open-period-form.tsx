@@ -2,11 +2,9 @@
 
 import { useState } from "react";
 import { store } from "@/lib/data";
+import { MONTHS } from "@/lib/i18n";
+import { useT } from "./i18n";
 import { MoneyInput, ErrorNote, useAction } from "./ui";
-
-const MONTHS = Array.from({ length: 12 }, (_, month) =>
-  new Date(2000, month).toLocaleDateString("en-US", { month: "long" }),
-);
 
 /**
  * Opens a period for a month. The year is filled in, never typed: the months
@@ -22,11 +20,13 @@ export function OpenPeriodForm({
 }) {
   // Rendered only once the store has loaded, so the date is never read while prerendering.
   const [today] = useState(() => new Date());
+  const t = useT();
   const thisYear = today.getFullYear();
-  const options = MONTHS.map((label, month) => ({ month, year: thisYear, label }));
+  const options = t.months.map((label, month) => ({ month, year: thisYear, label }));
   if (today.getMonth() === 11) {
-    options.push({ month: 0, year: thisYear + 1, label: `${MONTHS[0]} ${thisYear + 1}` });
+    options.push({ month: 0, year: thisYear + 1, label: `${t.months[0]} ${thisYear + 1}` });
   }
+  // The name it is saved under, always in English. `t.periodName` shows it translated.
   const nameOf = (index: number) => `${MONTHS[options[index].month]} ${options[index].year}`;
   const taken = (index: number) => existingNames.includes(nameOf(index));
 
@@ -51,13 +51,13 @@ export function OpenPeriodForm({
     <section className="card">
       <div className="card-head">
         <div>
-          <h2>Open a month</h2>
-          <p>Pick the month and set a budget for it.</p>
+          <h2>{t.home.openAMonth}</h2>
+          <p>{t.home.pickMonth}</p>
         </div>
       </div>
       <form className="card-body form" style={{ paddingTop: 0 }} onSubmit={submit}>
         <div className="field">
-          <label htmlFor="period-month">Month</label>
+          <label htmlFor="period-month">{t.home.month}</label>
           <div className="with-suffix">
             <select
               id="period-month"
@@ -68,23 +68,23 @@ export function OpenPeriodForm({
               {options.map(({ label }, index) => (
                 <option key={label} value={index} disabled={taken(index)}>
                   {label}
-                  {taken(index) ? " (already exists)" : ""}
+                  {taken(index) ? t.home.alreadyExists : ""}
                 </option>
               ))}
             </select>
-            <span className="suffix num" aria-label={`Year ${year}`}>
+            <span className="suffix num" aria-label={t.home.year(year)}>
               {year}
             </span>
           </div>
         </div>
         <div className="field">
-          <label htmlFor="period-budget">Budget</label>
+          <label htmlFor="period-budget">{t.budget.budget}</label>
           <MoneyInput id="period-budget" value={budget} onChange={setBudget} />
-          <span className="hint">You can change it later.</span>
+          <span className="hint">{t.home.changeLater}</span>
         </div>
         <ErrorNote message={error} />
         <button className="btn primary block" disabled={busy}>
-          Open {nameOf(selected)}
+          {t.home.open(t.periodName(nameOf(selected)))}
         </button>
       </form>
     </section>

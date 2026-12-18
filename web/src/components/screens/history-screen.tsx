@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { store, type CategorySpent, type Period, type SubcategorySpent } from "@/lib/data";
-import { formatDay, formatMoney } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
 import { Modal } from "../dialog";
+import { useT } from "../i18n";
 import { BackIcon, ChevronIcon } from "../icons";
 import { ColorDot, ErrorNote, Loading, Screen, SplitMeter } from "../ui";
 
@@ -22,11 +22,6 @@ type Year = {
 function yearOf(period: Period): number {
   const named = /(\d{4})$/.exec(period.name);
   return named ? Number(named[1]) : new Date(period.openedAt).getFullYear();
-}
-
-/** "December 2026" as "December": in History the year is the one picked above. */
-function monthOf(period: Period): string {
-  return period.name.replace(/\s*\d{4}$/, "") || period.name;
 }
 
 /** The closed months grouped by year, newest year first, with each year's totals. */
@@ -72,12 +67,13 @@ function YearPicker({
   canGoForward: boolean;
   onMove: (by: -1 | 1) => void;
 }) {
+  const t = useT();
   return (
     <div className="year-picker">
       <button
         type="button"
         className="btn icon-only"
-        aria-label="Previous year"
+        aria-label={t.history.previousYear}
         onClick={() => onMove(-1)}
       >
         <BackIcon size={22} />
@@ -89,7 +85,7 @@ function YearPicker({
         <button
           type="button"
           className="btn icon-only"
-          aria-label="Next year"
+          aria-label={t.history.nextYear}
           onClick={() => onMove(1)}
         >
           <ChevronIcon size={22} />
@@ -101,6 +97,7 @@ function YearPicker({
 
 /** Inside the pop-up: what each of a category's subcategories took over the year's closed months. */
 function CategoryYear({ category, months }: { category: CategorySpent; months: Period[] }) {
+  const t = useT();
   const { data: subcategories, error } = useLoad(
     `category-year:${category.id}:${months.map((month) => month.id).join(",")}`,
     async () => {
@@ -125,8 +122,7 @@ function CategoryYear({ category, months }: { category: CategorySpent; months: P
   return (
     <div className="form">
       <p className="small">
-        {formatMoney(category.spent)} spent over {months.length} closed{" "}
-        {months.length === 1 ? "month" : "months"}.
+        {t.history.spentOver(t.money(category.spent), months.length)}
       </p>
       <SplitMeter items={subcategories} budget={null} />
       <ul className="compare">
@@ -135,7 +131,7 @@ function CategoryYear({ category, months }: { category: CategorySpent; months: P
             <ColorDot color={subcategory.color} />
             <span className="grow">{subcategory.name}</span>
             <b className={`num ${subcategory.spent ? "" : "muted"}`}>
-              {formatMoney(subcategory.spent)}
+              {t.money(subcategory.spent)}
             </b>
           </li>
         ))}
@@ -153,10 +149,11 @@ function YearSummary({
   /** Undefined for a year with no closed months. */
   entry: Year | undefined;
 }) {
+  const t = useT();
   if (!entry) {
     return (
-      <section className="hero" aria-label={`${year} summary`}>
-        <p className="of">No history in {year}.</p>
+      <section className="hero" aria-label={t.history.summaryOf(year)}>
+        <p className="of">{t.history.none(year)}</p>
       </section>
     );
   }
@@ -166,17 +163,18 @@ function YearSummary({
 function YearCard({ year, entry }: { year: number; entry: Year }) {
   // The category whose subcategories are showing in the pop-up.
   const [viewing, setViewing] = useState<CategorySpent | null>(null);
+  const t = useT();
   const categories = entry.categories
     .filter((category) => category.spent > 0)
     .sort((a, b) => b.spent - a.spent);
 
   return (
-    <section className="hero" aria-label={`${year} summary`}>
-      <h2 className="hero-title">Yearly summary</h2>
+    <section className="hero" aria-label={t.history.summaryOf(year)}>
+      <h2 className="hero-title">{t.history.yearlySummary}</h2>
       <div>
-        <p className="label">Spent</p>
-        <p className="big">{formatMoney(entry.spent)}</p>
-        <p className="of">of {formatMoney(entry.budget)} budgeted</p>
+        <p className="label">{t.budget.spent}</p>
+        <p className="big">{t.money(entry.spent)}</p>
+        <p className="of">{t.budget.ofBudgeted(t.money(entry.budget))}</p>
       </div>
       <SplitMeter items={entry.categories} budget={entry.budget} />
       <ul className="compare">
@@ -185,12 +183,12 @@ function YearCard({ year, entry }: { year: number; entry: Year }) {
             <button
               type="button"
               className="compare-line compare-btn"
-              aria-label={`${category.name}: see its subcategories in ${year}`}
+              aria-label={t.history.seeSubcategories(category.name, year)}
               onClick={() => setViewing(category)}
             >
               <ColorDot color={category.color} />
               <span className="grow">{category.name}</span>
-              <b className="num">{formatMoney(category.spent)}</b>
+              <b className="num">{t.money(category.spent)}</b>
               <span className="chev">
                 <ChevronIcon size={18} />
               </span>
@@ -201,11 +199,11 @@ function YearCard({ year, entry }: { year: number; entry: Year }) {
 
       <Modal
         open={viewing !== null}
-        title={viewing ? `${viewing.name} in ${year}` : ""}
+        title={viewing ? t.history.categoryIn(viewing.name, year) : ""}
         onClose={() => setViewing(null)}
         footer={
           <button type="button" className="btn primary" onClick={() => setViewing(null)}>
-            Done
+            {t.done}
           </button>
         }
       >
@@ -223,10 +221,11 @@ export function HistoryScreen() {
   }));
   // The year picked with the arrows. Until one is, the latest year with closed months shows.
   const [picked, setPicked] = useState<number | null>(null);
+  const t = useT();
 
   if (error) {
     return (
-      <Screen title="History">
+      <Screen title={t.nav.history}>
         <ErrorNote message={error} />
       </Screen>
     );
@@ -240,7 +239,7 @@ export function HistoryScreen() {
   const entry = years.find((other) => other.year === year);
 
   return (
-    <Screen title="History" subtitle="Your closed months, a year at a time.">
+    <Screen title={t.nav.history} subtitle={t.history.subtitle}>
       <YearPicker
         year={year}
         canGoForward={year < thisYear}
@@ -249,7 +248,7 @@ export function HistoryScreen() {
       <YearSummary year={year} entry={entry} />
 
       {entry && (
-        <section className="card" aria-label={`${year} months`}>
+        <section className="card" aria-label={t.history.monthsOf(year)}>
           <ul>
             {entry.months.map((period) => {
               const left = period.budget - period.spent;
@@ -257,18 +256,17 @@ export function HistoryScreen() {
                 <li key={period.id}>
                   <Link href={`/periods/${period.id}`} className="row row-link">
                     <span className="grow">
-                      <span className="title">{monthOf(period)}</span>
+                      <span className="title">{t.periodMonth(period.name)}</span>
                       <span className="sub num">
-                        {formatMoney(period.spent)} of{" "}
-                        {formatMoney(period.budget)}
+                        {t.budget.of(t.money(period.spent), t.money(period.budget))}
                         {period.closedAt &&
-                          ` · ${formatDay(period.openedAt)} to ${formatDay(period.closedAt)}`}
+                          ` · ${t.history.range(t.day(period.openedAt), t.day(period.closedAt))}`}
                       </span>
                     </span>
                     <span className={`pill ${left < 0 ? "rose" : "green"}`}>
                       {left < 0
-                        ? `Over by ${formatMoney(-left)}`
-                        : `${formatMoney(left)} left`}
+                        ? t.budget.overBy(t.money(-left))
+                        : t.budget.left(t.money(left))}
                     </span>
                     <span className="chev">
                       <ChevronIcon size={18} />

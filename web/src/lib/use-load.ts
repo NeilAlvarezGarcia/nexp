@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { useT } from "@/components/i18n";
 import { errorMessage } from "./format";
 
 /**
@@ -8,15 +9,16 @@ import { errorMessage } from "./format";
  * `reload()` is called. `data` is undefined until the first load resolves.
  */
 export function useLoad<T>(key: string, load: () => Promise<T>) {
-  const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key });
+  const [state, setState] = useState<{ key: string; data?: T; failure?: { error: unknown } }>({ key });
   const [version, setVersion] = useState(0);
   const run = useEffectEvent(load);
+  const t = useT();
 
   useEffect(() => {
     let cancelled = false;
     run().then(
       (data) => !cancelled && setState({ key, data }),
-      (error) => !cancelled && setState({ key, error: errorMessage(error) }),
+      (error) => !cancelled && setState({ key, failure: { error } }),
     );
     return () => {
       cancelled = true;
@@ -25,5 +27,6 @@ export function useLoad<T>(key: string, load: () => Promise<T>) {
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   const current = state.key === key ? state : undefined;
-  return { data: current?.data, error: current?.error, reload };
+  const error = current?.failure && errorMessage(current.failure.error, t.somethingWrong);
+  return { data: current?.data, error, reload };
 }

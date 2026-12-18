@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { store, type CategorySpent, type Period } from "@/lib/data";
 import { budgetStatus, PILL_CLASS } from "@/lib/budget";
-import { formatMoney } from "@/lib/format";
 import { useLoad } from "@/lib/use-load";
 import { Modal, useConfirm } from "./dialog";
 import { ExpenseDialog } from "./expense-dialog";
+import { useT } from "./i18n";
 import { ChevronIcon, PencilIcon, PlusIcon, TrashIcon } from "./icons";
 import { ColorDot, ErrorNote, Loading, MoneyInput, Screen, SplitMeter, useAction } from "./ui";
 
@@ -27,6 +27,7 @@ function BudgetForm({
 }) {
   const [budget, setBudget] = useState<number | null>(period.budget);
   const { run, error, busy } = useAction();
+  const t = useT();
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -36,16 +37,16 @@ function BudgetForm({
   return (
     <form className="form" onSubmit={submit}>
       <div className="field">
-        <label htmlFor="edit-budget">Budget for {period.name}</label>
+        <label htmlFor="edit-budget">{t.period.budgetFor(t.periodName(period.name))}</label>
         <MoneyInput id="edit-budget" value={budget} onChange={setBudget} />
       </div>
       <ErrorNote message={error} />
       <div className="modal-foot">
         <button type="button" className="btn ghost" onClick={onCancel}>
-          Cancel
+          {t.cancel}
         </button>
         <button className="btn primary" disabled={busy}>
-          Save
+          {t.save}
         </button>
       </div>
     </form>
@@ -54,25 +55,26 @@ function BudgetForm({
 
 /** Spent against its budget when the category has one, else just what was spent. */
 function CategoryRow({ category }: { category: CategorySpent }) {
+  const t = useT();
   if (category.budget === null) {
     return (
       <>
         <ColorDot color={category.color} />
         <span className="grow title">{category.name}</span>
         <span className={`amount ${category.spent ? "" : "muted"}`}>
-          {formatMoney(category.spent)}
+          {t.money(category.spent)}
         </span>
       </>
     );
   }
-  const status = budgetStatus(category.spent, category.budget);
+  const status = budgetStatus(category.spent, category.budget, t);
   return (
     <>
       <ColorDot color={category.color} />
       <span className="grow">
         <span className="title">{category.name}</span>
         <span className="sub num">
-          {formatMoney(category.spent)} of {formatMoney(category.budget)}
+          {t.budget.of(t.money(category.spent), t.money(category.budget))}
         </span>
         <span className={`meter sm ${status.level}`}>
           <span style={{ width: `${status.used}%` }} />
@@ -102,10 +104,11 @@ export function PeriodDashboard({
   const action = useAction();
   const confirm = useConfirm();
   const router = useRouter();
+  const t = useT();
 
   if (error) {
     return (
-      <Screen title="Month" back={back}>
+      <Screen title={t.period.month} back={back}>
         <ErrorNote message={error} />
       </Screen>
     );
@@ -116,13 +119,14 @@ export function PeriodDashboard({
   const open = period.status === "open";
   const remaining = period.budget - period.spent;
   const base = `/periods/${period.id}`;
+  const name = t.periodName(period.name);
 
   async function setStatus(next: "close" | "reopen") {
     if (next === "close") {
       const confirmed = await confirm({
-        title: `Close ${period.name}?`,
-        message: "Its expenses will be locked. You can reopen it later.",
-        confirmLabel: "Close month",
+        title: t.period.closeQuestion(name),
+        message: t.period.closeMessage,
+        confirmLabel: t.period.closeMonth,
       });
       if (!confirmed) return;
     }
@@ -137,12 +141,9 @@ export function PeriodDashboard({
 
   async function remove() {
     const confirmed = await confirm({
-      title: `Delete ${period.name}?`,
-      message:
-        period.spent > 0
-          ? `Its expenses (${formatMoney(period.spent)}) are deleted with it. This can't be undone.`
-          : "This can't be undone.",
-      confirmLabel: "Delete month",
+      title: t.deleteItemQuestion(name),
+      message: period.spent > 0 ? t.period.deleteWithExpenses(t.money(period.spent)) : t.cantUndo,
+      confirmLabel: t.period.deleteMonth,
     });
     if (confirmed && (await action.run(() => store.deletePeriod(period.id)))) {
       router.push("/history");
@@ -151,44 +152,44 @@ export function PeriodDashboard({
 
   return (
     <Screen
-      title={period.name}
+      title={name}
       back={back}
       subtitle={
-        <span className={`pill ${open ? "green" : ""}`}>{open ? "Open" : "Closed"}</span>
+        <span className={`pill ${open ? "green" : ""}`}>{open ? t.period.open : t.period.closed}</span>
       }
       action={
         open && (
           <button type="button" className="btn primary" onClick={() => setAdding(true)}>
             <PlusIcon size={18} />
-            Add expense
+            {t.expense.add}
           </button>
         )
       }
     >
       <section className="hero">
         <div>
-          <p className="label">Spent</p>
-          <p className="big">{formatMoney(period.spent)}</p>
-          <p className="of">of {formatMoney(period.budget)} budget</p>
+          <p className="label">{t.budget.spent}</p>
+          <p className="big">{t.money(period.spent)}</p>
+          <p className="of">{t.budget.ofBudget(t.money(period.budget))}</p>
         </div>
         <SplitMeter items={categories} budget={period.budget} />
         <div className="hero-foot">
           {remaining < 0 ? (
-            <span className="pill rose">Over by {formatMoney(-remaining)}</span>
+            <span className="pill rose">{t.budget.overBy(t.money(-remaining))}</span>
           ) : (
-            <span className="pill">{formatMoney(remaining)} left</span>
+            <span className="pill">{t.budget.left(t.money(remaining))}</span>
           )}
           <div className="actions">
             {open && (
               <button type="button" className="btn sm" onClick={() => setEditing(true)}>
                 <PencilIcon size={14} />
-                Edit budget
+                {t.period.editBudget}
               </button>
             )}
             {!open && (
               <button type="button" className="btn sm" disabled={action.busy} onClick={remove}>
                 <TrashIcon size={14} />
-                Delete month
+                {t.period.deleteMonth}
               </button>
             )}
             {(open || period.canReopen) && (
@@ -198,7 +199,7 @@ export function PeriodDashboard({
                 disabled={action.busy}
                 onClick={() => setStatus(open ? "close" : "reopen")}
               >
-                {open ? "Close month" : "Reopen"}
+                {open ? t.period.closeMonth : t.period.reopen}
               </button>
             )}
           </div>
@@ -207,7 +208,7 @@ export function PeriodDashboard({
 
       <ErrorNote message={action.error} />
 
-      <Modal open={editing && open} title="Edit budget" onClose={() => setEditing(false)}>
+      <Modal open={editing && open} title={t.period.editBudget} onClose={() => setEditing(false)}>
         <BudgetForm
           period={period}
           onCancel={() => setEditing(false)}
@@ -218,13 +219,13 @@ export function PeriodDashboard({
         />
       </Modal>
 
-      <section className="card" aria-label="Categories">
+      <section className="card" aria-label={t.nav.categories}>
         {categories.length === 0 ? (
           <div className="empty" style={{ borderTop: 0 }}>
-            <h2>No categories yet</h2>
-            <p>Create categories and subcategories to file expenses under.</p>
+            <h2>{t.period.noCategories}</h2>
+            <p>{t.period.noCategoriesHint}</p>
             <Link href="/categories" className="btn">
-              Create categories
+              {t.period.createCategories}
             </Link>
           </div>
         ) : (

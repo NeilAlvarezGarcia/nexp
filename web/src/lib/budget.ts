@@ -1,4 +1,4 @@
-import { formatMoney } from "./format";
+import type { Translations } from "./i18n";
 
 /** From this share of a budget on, spending there needs care. */
 const CAREFUL_FROM = 0.8;
@@ -16,8 +16,8 @@ export type BudgetStatus = {
   advice: string;
 };
 
-/** Where spending stands against a budget. */
-export function budgetStatus(spent: number, budget: number): BudgetStatus {
+/** Where spending stands against a budget, worded in the language of `t`. */
+export function budgetStatus(spent: number, budget: number, t: Translations): BudgetStatus {
   const remaining = budget - spent;
   const used = budget > 0 ? Math.min(100, (spent / budget) * 100) : spent > 0 ? 100 : 0;
   if (remaining < 0) {
@@ -25,8 +25,8 @@ export function budgetStatus(spent: number, budget: number): BudgetStatus {
       level: "over",
       remaining,
       used: 100,
-      label: `Over by ${formatMoney(-remaining)}`,
-      advice: "Over budget. Don't spend more here this month.",
+      label: t.budget.overBy(t.money(-remaining)),
+      advice: t.budget.adviceOver,
     };
   }
   if (spent >= budget * CAREFUL_FROM) {
@@ -34,19 +34,16 @@ export function budgetStatus(spent: number, budget: number): BudgetStatus {
       level: "careful",
       remaining,
       used,
-      label: `${formatMoney(remaining)} left`,
-      advice:
-        remaining === 0
-          ? "The budget is used up. Don't spend more here this month."
-          : "Almost used up. Spend here only if you need to.",
+      label: t.budget.left(t.money(remaining)),
+      advice: remaining === 0 ? t.budget.adviceUsedUp : t.budget.adviceCareful,
     };
   }
   return {
     level: "ok",
     remaining,
     used,
-    label: `${formatMoney(remaining)} left`,
-    advice: "On track. You're good to spend from this budget.",
+    label: t.budget.left(t.money(remaining)),
+    advice: t.budget.adviceOk,
   };
 }
 

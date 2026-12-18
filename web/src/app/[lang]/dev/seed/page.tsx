@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SeedScreen } from "@/components/screens/seed-screen";
+import { titled } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = { title: "Sample data" };
+export const generateMetadata = titled((t) => t.seed.title);
 
 // Only while developing: a deployed build answers 404 here.
 export default function SeedPage() {

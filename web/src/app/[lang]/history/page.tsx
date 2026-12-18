@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { HistoryScreen } from "@/components/screens/history-screen";
+import { titled } from "@/lib/i18n/metadata";
 
-export const metadata: Metadata = { title: "History" };
+export const generateMetadata = titled((t) => t.nav.history);
 
 export default function HistoryPage() {
   return <HistoryScreen />;
