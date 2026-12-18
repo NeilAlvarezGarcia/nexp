@@ -51,7 +51,7 @@ export function TopNav() {
     <header className="topnav">
       <div className="topnav-in">
         <Link href="/" className="brand">
-          <Image src="/icons/icon-192.png" alt="" width={32} height={32} priority />
+          <Image src="/icons/icon-192.png" alt="" width={32} height={32} priority unoptimized />
           Nexp
         </Link>
         <nav className="tabs-nav" aria-label={t.nav.main}>
