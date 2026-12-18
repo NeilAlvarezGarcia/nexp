@@ -13,4 +13,6 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   await app.listen(process.env.PORT ?? 3001);
 }
-await bootstrap();
+// Not awaited: Vercel loads this file and only then lets the server start
+// listening, so a top-level await here would wait on itself.
+void bootstrap();
