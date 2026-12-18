@@ -9,3 +9,7 @@ coverage/
 /api/data/
 *.tsbuildinfo
 .next/
+
+# The API compiles to out/, not dist/: Vercel mispackages a service that
+# leaves a dist/, build/ or output/ folder, and bundles from src/ otherwise.
+/api/out/
