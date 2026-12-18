@@ -6,7 +6,8 @@
       "framework": "nextjs"
     },
     "api": {
-      "root": "api"
+      "root": "api",
+      "framework": "nestjs"
     }
   },
   "rewrites": [
