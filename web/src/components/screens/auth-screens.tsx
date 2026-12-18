@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { supabase } from "@/lib/auth/supabase";
 import type { Translations } from "@/lib/i18n";
-import { useAuth } from "../auth";
+import { useAuth, useLinkRefused } from "../auth";
 import { useT } from "../i18n";
 import { ErrorNote, Loading, Screen } from "../ui";
 
@@ -143,6 +143,7 @@ export function SignInScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { run, error, busy } = useAuthAction();
+  const linkRefused = useLinkRefused();
 
   // Once signed in, AuthProvider leads to Home.
   function submit(event: React.FormEvent) {
@@ -155,7 +156,7 @@ export function SignInScreen() {
       <form className="form" onSubmit={submit}>
         <EmailField value={email} onChange={setEmail} />
         <PasswordField value={password} onChange={setPassword} />
-        <ErrorNote message={error} />
+        <ErrorNote message={error ?? (linkRefused ? t.auth.linkExpired : null)} />
         <button className="btn primary block" disabled={busy}>
           {t.auth.signIn}
         </button>

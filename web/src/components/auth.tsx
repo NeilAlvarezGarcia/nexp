@@ -2,8 +2,15 @@
 
 import type { Session } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
-import { createContext, Suspense, useContext, useEffect, useState } from "react";
-import { authConfigured, supabase } from "@/lib/auth/supabase";
+import {
+  createContext,
+  Suspense,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { authConfigured, linkRefused, supabase } from "@/lib/auth/supabase";
 import { usePath } from "./i18n";
 import { Loading } from "./ui";
 
@@ -20,6 +27,18 @@ const AuthContext = createContext<Auth>({ status: "off" });
 /** Who is signed in. `session.access_token` is what the API takes as a Bearer token. */
 export function useAuth(): Auth {
   return useContext(AuthContext);
+}
+
+const never = () => () => {};
+
+/** True when the page was opened from a confirmation or reset link that no longer works. */
+export function useLinkRefused(): boolean {
+  // False while prerendering and hydrating, then what the URL said.
+  return useSyncExternalStore(
+    never,
+    () => linkRefused,
+    () => false,
+  );
 }
 
 /** Where a signed-out visitor may be. Signed in, they lead to Home. */
@@ -65,7 +84,14 @@ function Gate({ children }: { children: React.ReactNode }) {
   }, [redirect, router]);
 
   const waiting = redirect !== null || (auth.status === "loading" && !open);
-  return waiting ? <Loading /> : children;
+  // The screen is always rendered, only hidden while waiting: Next prerenders
+  // and checks every page, and can't when a layout leaves its children out.
+  return (
+    <>
+      {waiting && <Loading />}
+      <div style={{ display: waiting ? "none" : "contents" }}>{children}</div>
+    </>
+  );
 }
 
 /**
