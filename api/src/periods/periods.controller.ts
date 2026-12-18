@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import { idSchema } from '../db/id.schema.js';
 import {
   openPeriodSchema,
@@ -21,37 +22,50 @@ export class PeriodsController {
   constructor(private readonly periods: PeriodsService) {}
 
   @Get()
-  list() {
-    return this.periods.list();
+  list(@CurrentUser('id') userId: string) {
+    return this.periods.list(userId);
   }
 
   @Post()
-  open(@Body({ schema: openPeriodSchema }) body: OpenPeriod) {
-    return this.periods.open(body);
+  open(
+    @CurrentUser('id') userId: string,
+    @Body({ schema: openPeriodSchema }) body: OpenPeriod,
+  ) {
+    return this.periods.open(userId, body);
   }
 
   @Get(':id')
-  findOne(@Param('id', { schema: idSchema }) id: number) {
-    return this.periods.findOne(id);
+  findOne(
+    @CurrentUser('id') userId: string,
+    @Param('id', { schema: idSchema }) id: number,
+  ) {
+    return this.periods.findOne(userId, id);
   }
 
   @Patch(':id')
   update(
+    @CurrentUser('id') userId: string,
     @Param('id', { schema: idSchema }) id: number,
     @Body({ schema: updatePeriodSchema }) body: UpdatePeriod,
   ) {
-    return this.periods.update(id, body);
+    return this.periods.update(userId, id, body);
   }
 
   @Post(':id/close')
   @HttpCode(200)
-  close(@Param('id', { schema: idSchema }) id: number) {
-    return this.periods.close(id);
+  close(
+    @CurrentUser('id') userId: string,
+    @Param('id', { schema: idSchema }) id: number,
+  ) {
+    return this.periods.close(userId, id);
   }
 
   @Post(':id/reopen')
   @HttpCode(200)
-  reopen(@Param('id', { schema: idSchema }) id: number) {
-    return this.periods.reopen(id);
+  reopen(
+    @CurrentUser('id') userId: string,
+    @Param('id', { schema: idSchema }) id: number,
+  ) {
+    return this.periods.reopen(userId, id);
   }
 }

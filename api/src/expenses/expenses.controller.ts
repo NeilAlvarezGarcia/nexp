@@ -8,6 +8,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import { idSchema } from '../db/id.schema.js';
 import {
   createExpenseSchema,
@@ -22,37 +23,46 @@ export class ExpensesController {
   constructor(private readonly expenses: ExpensesService) {}
 
   @Get('periods/:periodId/summary')
-  summary(@Param('periodId', { schema: idSchema }) periodId: number) {
-    return this.expenses.summary(periodId);
+  summary(
+    @CurrentUser('id') userId: string,
+    @Param('periodId', { schema: idSchema }) periodId: number,
+  ) {
+    return this.expenses.summary(userId, periodId);
   }
 
   @Get('periods/:periodId/categories/:categoryId')
   categoryDetail(
+    @CurrentUser('id') userId: string,
     @Param('periodId', { schema: idSchema }) periodId: number,
     @Param('categoryId', { schema: idSchema }) categoryId: number,
   ) {
-    return this.expenses.categoryDetail(periodId, categoryId);
+    return this.expenses.categoryDetail(userId, periodId, categoryId);
   }
 
   @Get('periods/:periodId/expenses')
   list(
+    @CurrentUser('id') userId: string,
     @Param('periodId', { schema: idSchema }) periodId: number,
     @Query({ schema: listExpensesSchema }) query: ListExpenses,
   ) {
-    return this.expenses.list(periodId, query);
+    return this.expenses.list(userId, periodId, query);
   }
 
   @Post('periods/:periodId/expenses')
   create(
+    @CurrentUser('id') userId: string,
     @Param('periodId', { schema: idSchema }) periodId: number,
     @Body({ schema: createExpenseSchema }) body: CreateExpense,
   ) {
-    return this.expenses.create(periodId, body);
+    return this.expenses.create(userId, periodId, body);
   }
 
   @Delete('expenses/:id')
   @HttpCode(204)
-  remove(@Param('id', { schema: idSchema }) id: number) {
-    return this.expenses.remove(id);
+  remove(
+    @CurrentUser('id') userId: string,
+    @Param('id', { schema: idSchema }) id: number,
+  ) {
+    return this.expenses.remove(userId, id);
   }
 }

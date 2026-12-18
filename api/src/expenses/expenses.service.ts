@@ -7,7 +7,7 @@ import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, count, desc, eq, lt, sql } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { isForeignKeyViolation } from '../db/errors.js';
-import { categories, expenses, subcategories } from '../db/schema.js';
+import { categories, expenses, periods, subcategories } from '../db/schema.js';
 import {
   PeriodsService,
   type PeriodResponse,
@@ -75,9 +75,10 @@ export class ExpensesService {
 
   /** The period with what was spent in each category (all of them, 0 included). */
   async summary(
+    userId: string,
     periodId: number,
   ): Promise<{ period: PeriodResponse; categories: Spent[] }> {
-    const period = await this.periods.findOne(periodId);
+    const period = await this.periods.findOne(userId, periodId);
     const rows = await this.db
       .select({ id: categories.id, name: categories.name, spent })
       .from(categories)
@@ -89,6 +90,7 @@ export class ExpensesService {
           eq(expenses.periodId, periodId),
         ),
       )
+      .where(eq(categories.userId, userId))
       .groupBy(categories.id)
       .orderBy(asc(categories.name));
     return { period, categories: rows };
@@ -96,6 +98,7 @@ export class ExpensesService {
 
   /** One category in a period: its subcategories and its latest expenses. */
   async categoryDetail(
+    userId: string,
     periodId: number,
     categoryId: number,
   ): Promise<{
@@ -105,11 +108,11 @@ export class ExpensesService {
     recentExpenses: ExpenseResponse[];
     expenseCount: number;
   }> {
-    const period = await this.periods.findOne(periodId);
+    const period = await this.periods.findOne(userId, periodId);
     const [category] = await this.db
       .select({ id: categories.id, name: categories.name })
       .from(categories)
-      .where(eq(categories.id, categoryId));
+      .where(and(eq(categories.id, categoryId), eq(categories.userId, userId)));
     if (!category) throw new NotFoundException('Category not found');
 
     const subcategoryRows = await this.db
@@ -150,10 +153,11 @@ export class ExpensesService {
 
   /** Newest first. `nextCursor` goes back in as `before` for the next page. */
   async list(
+    userId: string,
     periodId: number,
     { limit, before }: ListExpenses,
   ): Promise<{ items: ExpenseResponse[]; nextCursor: number | null }> {
-    await this.periods.findOne(periodId);
+    await this.periods.findOne(userId, periodId);
     const rows = await this.select(
       and(
         eq(expenses.periodId, periodId),
@@ -169,11 +173,24 @@ export class ExpensesService {
   }
 
   async create(
+    userId: string,
     periodId: number,
     input: CreateExpense,
   ): Promise<ExpenseResponse> {
-    const period = await this.periods.findOne(periodId);
+    const period = await this.periods.findOne(userId, periodId);
     if (period.status !== 'open') throw new ConflictException(CLOSED);
+    // The subcategory must be this user's too, not just exist.
+    const [subcategory] = await this.db
+      .select({ id: subcategories.id })
+      .from(subcategories)
+      .innerJoin(categories, eq(categories.id, subcategories.categoryId))
+      .where(
+        and(
+          eq(subcategories.id, input.subcategoryId),
+          eq(categories.userId, userId),
+        ),
+      );
+    if (!subcategory) throw new NotFoundException('Subcategory not found');
     let id: number;
     try {
       [{ id }] = await this.db
@@ -190,14 +207,14 @@ export class ExpensesService {
     return expense;
   }
 
-  async remove(id: number): Promise<void> {
+  async remove(userId: string, id: number): Promise<void> {
     const [expense] = await this.db
-      .select({ periodId: expenses.periodId })
+      .select({ status: periods.status })
       .from(expenses)
-      .where(eq(expenses.id, id));
+      .innerJoin(periods, eq(periods.id, expenses.periodId))
+      .where(and(eq(expenses.id, id), eq(periods.userId, userId)));
     if (!expense) throw new NotFoundException('Expense not found');
-    const period = await this.periods.findOne(expense.periodId);
-    if (period.status !== 'open') throw new ConflictException(CLOSED);
+    if (expense.status !== 'open') throw new ConflictException(CLOSED);
     await this.db.delete(expenses).where(eq(expenses.id, id));
   }
 }

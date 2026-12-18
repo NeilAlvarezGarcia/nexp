@@ -1,35 +1,174 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { JwksClient } from '@nestjs/authentication';
+import { PGlite } from '@electric-sql/pglite';
+import { drizzle } from 'drizzle-orm/pglite';
+import { migrate } from 'drizzle-orm/pglite/migrator';
+import { generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { SUPABASE_AUTH } from './../src/auth/supabase.config.js';
+import { DATABASE } from './../src/db/database.module.js';
+
+// Stands in for Supabase Auth: a signing key, its JWKS, and tokens shaped like
+// the ones a Supabase project issues.
+const ISSUER = 'https://test.supabase.co/auth/v1';
+const { publicKey, privateKey } = generateKeyPairSync('ec', {
+  namedCurve: 'P-256',
+});
+const jwks = {
+  keys: [{ ...publicKey.export({ format: 'jwk' }), kid: 'test', alg: 'ES256' }],
+};
+
+function tokenFor(userId: string, claims: Record<string, unknown> = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const encode = (value: object) =>
+    Buffer.from(JSON.stringify(value)).toString('base64url');
+  const body = `${encode({ alg: 'ES256', typ: 'JWT', kid: 'test' })}.${encode({
+    iss: ISSUER,
+    aud: 'authenticated',
+    role: 'authenticated',
+    sub: userId,
+    email: 'someone@example.com',
+    iat: now,
+    exp: now + 600,
+    ...claims,
+  })}`;
+  const signature = sign('sha256', Buffer.from(body), {
+    key: privateKey,
+    dsaEncoding: 'ieee-p1363',
+  });
+  return `${body}.${signature.toString('base64url')}`;
+}
 
 describe('Expense API (e2e)', () => {
   let app: INestApplication<App>;
-  let dir: string;
-  const api = () => request(app.getHttpServer());
+  const user = randomUUID();
+  /** Requests as `user`, unless another token is given. */
+  const api = (token = tokenFor(user)) => {
+    const server = request(app.getHttpServer());
+    const as = (test: request.Test) => test.auth(token, { type: 'bearer' });
+    return {
+      get: (url: string) => as(server.get(url)),
+      post: (url: string) => as(server.post(url)),
+      patch: (url: string) => as(server.patch(url)),
+      delete: (url: string) => as(server.delete(url)),
+    };
+  };
 
   beforeAll(async () => {
-    // A fresh database file, migrated at startup.
-    dir = mkdtempSync(join(tmpdir(), 'n-exp-'));
-    process.env.DATABASE_URL = `file:${join(dir, 'test.db')}`;
+    // Postgres in memory, set up by the same migrations Supabase gets.
+    const db = drizzle({ client: new PGlite() });
+    await migrate(db, { migrationsFolder: './drizzle' });
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(DATABASE)
+      .useValue(db)
+      .overrideProvider(SUPABASE_AUTH)
+      .useValue({
+        issuer: ISSUER,
+        jwks: new JwksClient(`${ISSUER}/.well-known/jwks.json`, {
+          fetch: () => Promise.resolve(Response.json(jwks)),
+        }),
+      })
+      .compile();
     app = moduleFixture.createNestApplication();
     await app.init();
   });
 
   afterAll(async () => {
     await app.close();
-    rmSync(dir, { recursive: true, force: true });
   });
 
-  it('reports health', () => {
-    return api().get('/health').expect(200).expect({ status: 'ok' });
+  it('reports health without signing in', () => {
+    return request(app.getHttpServer())
+      .get('/health')
+      .expect(200)
+      .expect({ status: 'ok' });
+  });
+
+  it('answers 401 without a valid Supabase token', async () => {
+    const server = request(app.getHttpServer());
+    await server.get('/periods').expect(401);
+    const refused = [
+      'not-a-token',
+      tokenFor(user, { exp: Math.floor(Date.now() / 1000) - 60 }),
+      tokenFor(user, { iss: 'https://other.supabase.co/auth/v1' }),
+      tokenFor(user, { aud: 'anon', role: 'anon' }),
+      tokenFor(user, { role: 'service_role' }),
+      // Signed by somebody else.
+      tokenFor(user).replace(/[^.]+$/, 'A'.repeat(86)),
+    ];
+    for (const token of refused) {
+      await server.get('/periods').auth(token, { type: 'bearer' }).expect(401);
+    }
+  });
+
+  it("keeps each user's data apart", async () => {
+    const mine = api(tokenFor(randomUUID()));
+    const theirs = api(tokenFor(randomUUID()));
+
+    const period = (
+      await mine.post('/periods').send({ name: 'May', budget: 100 }).expect(201)
+    ).body;
+    expect(period).not.toHaveProperty('userId');
+    const food = (await mine.post('/categories').send({ name: 'Food' })).body;
+    const market = (
+      await mine
+        .post(`/categories/${food.id}/subcategories`)
+        .send({ name: 'M' })
+    ).body;
+    const expense = (
+      await mine
+        .post(`/periods/${period.id}/expenses`)
+        .send({ subcategoryId: market.id, title: 'Bread', amount: 5 })
+        .expect(201)
+    ).body;
+
+    // Another user sees none of it, and can't reach it by id.
+    expect((await theirs.get('/periods')).body).toEqual([]);
+    expect((await theirs.get('/categories')).body).toEqual([]);
+    await theirs.get(`/periods/${period.id}`).expect(404);
+    await theirs.get(`/periods/${period.id}/summary`).expect(404);
+    await theirs.get(`/periods/${period.id}/expenses`).expect(404);
+    await theirs.patch(`/periods/${period.id}`).send({ budget: 1 }).expect(404);
+    await theirs.post(`/periods/${period.id}/close`).expect(404);
+    await theirs
+      .patch(`/categories/${food.id}`)
+      .send({ name: 'x' })
+      .expect(404);
+    await theirs.delete(`/categories/${food.id}`).expect(404);
+    await theirs
+      .post(`/categories/${food.id}/subcategories`)
+      .send({ name: 'x' })
+      .expect(404);
+    await theirs
+      .patch(`/subcategories/${market.id}`)
+      .send({ name: 'x' })
+      .expect(404);
+    await theirs.delete(`/subcategories/${market.id}`).expect(404);
+    await theirs.delete(`/expenses/${expense.id}`).expect(404);
+
+    // They have their own open period and their own "Food".
+    const other = (
+      await theirs.post('/periods').send({ name: 'May', budget: 7 }).expect(201)
+    ).body;
+    await theirs.post('/categories').send({ name: 'Food' }).expect(201);
+    // And can't file an expense under someone else's subcategory.
+    await theirs
+      .post(`/periods/${other.id}/expenses`)
+      .send({ subcategoryId: market.id, title: 'x', amount: 5 })
+      .expect(404);
+
+    expect((await mine.get('/periods')).body).toHaveLength(1);
+    expect(
+      (await mine.get(`/periods/${period.id}/summary`)).body,
+    ).toMatchObject({
+      period: { spent: 5 },
+      categories: [{ name: 'Food', spent: 5 }],
+    });
   });
 
   it('runs a period from open to closed', async () => {

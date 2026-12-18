@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
 import { isForeignKeyViolation, isUniqueViolation } from '../db/errors.js';
 import { categories, subcategories } from '../db/schema.js';
@@ -16,6 +16,10 @@ export type CategoryResponse = {
   subcategories: SubcategoryResponse[];
 };
 
+/** This category, if it is this user's. */
+const owned = (userId: string, id: number) =>
+  and(eq(categories.id, id), eq(categories.userId, userId));
+
 const HAS_EXPENSES =
   'It has expenses. Delete them first, or rename it instead.';
 
@@ -23,7 +27,21 @@ const HAS_EXPENSES =
 export class CategoriesService {
   constructor(@InjectDrizzle() private readonly db: Database) {}
 
-  async list(): Promise<CategoryResponse[]> {
+  /** This subcategory, if its category is this user's. */
+  private ownedSubcategory(userId: string, id: number) {
+    return and(
+      eq(subcategories.id, id),
+      inArray(
+        subcategories.categoryId,
+        this.db
+          .select({ id: categories.id })
+          .from(categories)
+          .where(eq(categories.userId, userId)),
+      ),
+    );
+  }
+
+  async list(userId: string): Promise<CategoryResponse[]> {
     const rows = await this.db
       .select({
         id: categories.id,
@@ -33,6 +51,7 @@ export class CategoriesService {
       })
       .from(categories)
       .leftJoin(subcategories, eq(subcategories.categoryId, categories.id))
+      .where(eq(categories.userId, userId))
       .orderBy(asc(categories.name), asc(subcategories.name));
 
     const byId = new Map<number, CategoryResponse>();
@@ -52,12 +71,12 @@ export class CategoriesService {
     return [...byId.values()];
   }
 
-  async create(name: string): Promise<CategoryResponse> {
+  async create(userId: string, name: string): Promise<CategoryResponse> {
     try {
       const [category] = await this.db
         .insert(categories)
-        .values({ name })
-        .returning();
+        .values({ userId, name })
+        .returning({ id: categories.id, name: categories.name });
       return { ...category, subcategories: [] };
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -68,6 +87,7 @@ export class CategoriesService {
   }
 
   async rename(
+    userId: string,
     id: number,
     name: string,
   ): Promise<{ id: number; name: string }> {
@@ -75,8 +95,8 @@ export class CategoriesService {
       const [category] = await this.db
         .update(categories)
         .set({ name })
-        .where(eq(categories.id, id))
-        .returning();
+        .where(owned(userId, id))
+        .returning({ id: categories.id, name: categories.name });
       if (!category) throw new NotFoundException('Category not found');
       return category;
     } catch (error) {
@@ -88,11 +108,11 @@ export class CategoriesService {
   }
 
   /** Deletes its subcategories too, unless one of them has expenses. */
-  async remove(id: number): Promise<void> {
+  async remove(userId: string, id: number): Promise<void> {
     try {
       const deleted = await this.db
         .delete(categories)
-        .where(eq(categories.id, id))
+        .where(owned(userId, id))
         .returning({ id: categories.id });
       if (!deleted.length) throw new NotFoundException('Category not found');
     } catch (error) {
@@ -104,9 +124,15 @@ export class CategoriesService {
   }
 
   async createSubcategory(
+    userId: string,
     categoryId: number,
     name: string,
   ): Promise<SubcategoryResponse> {
+    const [category] = await this.db
+      .select({ id: categories.id })
+      .from(categories)
+      .where(owned(userId, categoryId));
+    if (!category) throw new NotFoundException('Category not found');
     try {
       const [subcategory] = await this.db
         .insert(subcategories)
@@ -127,6 +153,7 @@ export class CategoriesService {
   }
 
   async renameSubcategory(
+    userId: string,
     id: number,
     name: string,
   ): Promise<SubcategoryResponse> {
@@ -134,7 +161,7 @@ export class CategoriesService {
       const [subcategory] = await this.db
         .update(subcategories)
         .set({ name })
-        .where(eq(subcategories.id, id))
+        .where(this.ownedSubcategory(userId, id))
         .returning({ id: subcategories.id, name: subcategories.name });
       if (!subcategory) throw new NotFoundException('Subcategory not found');
       return subcategory;
@@ -148,11 +175,11 @@ export class CategoriesService {
     }
   }
 
-  async removeSubcategory(id: number): Promise<void> {
+  async removeSubcategory(userId: string, id: number): Promise<void> {
     try {
       const deleted = await this.db
         .delete(subcategories)
-        .where(eq(subcategories.id, id))
+        .where(this.ownedSubcategory(userId, id))
         .returning({ id: subcategories.id });
       if (!deleted.length) {
         throw new NotFoundException('Subcategory not found');

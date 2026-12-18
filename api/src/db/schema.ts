@@ -2,44 +2,62 @@ import { sql } from 'drizzle-orm';
 import {
   index,
   integer,
-  sqliteTable,
+  pgTable,
   text,
+  timestamp,
   uniqueIndex,
-} from 'drizzle-orm/sqlite-core';
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 // Amounts and budgets are whole units (1000, not 1000.00): plain integers.
+//
+// `user_id` is the id of a Supabase Auth user (`auth.users.id`). Periods and
+// categories carry it; subcategories and expenses belong to a user through
+// their category and their period.
+//
+// Row level security is on for every table and no policy opens it: Supabase's
+// Data API (the anon and authenticated roles) can't read or write them. Only
+// this API does, connected as the database's owner.
 
-export const periods = sqliteTable(
+const id = () => integer().primaryKey().generatedAlwaysAsIdentity();
+const moment = (name: string) => timestamp(name, { withTimezone: true });
+
+export const periods = pgTable.withRLS(
   'periods',
   {
-    id: integer().primaryKey({ autoIncrement: true }),
+    id: id(),
+    userId: uuid('user_id').notNull(),
     name: text().notNull(),
     budget: integer().notNull(),
     status: text({ enum: ['open', 'closed'] })
       .notNull()
       .default('open'),
-    openedAt: integer('opened_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .default(sql`(unixepoch() * 1000)`),
-    closedAt: integer('closed_at', { mode: 'timestamp_ms' }),
+    openedAt: moment('opened_at').notNull().defaultNow(),
+    closedAt: moment('closed_at'),
   },
   (t) => [
-    // At most one open period: the database enforces it.
+    index('periods_user_id_idx').on(t.userId, t.id),
+    // At most one open period per user: the database enforces it.
     uniqueIndex('periods_one_open_idx')
-      .on(t.status)
+      .on(t.userId)
       .where(sql`status = 'open'`),
   ],
 );
 
-export const categories = sqliteTable('categories', {
-  id: integer().primaryKey({ autoIncrement: true }),
-  name: text().notNull().unique(),
-});
+export const categories = pgTable.withRLS(
+  'categories',
+  {
+    id: id(),
+    userId: uuid('user_id').notNull(),
+    name: text().notNull(),
+  },
+  (t) => [uniqueIndex('categories_user_name_idx').on(t.userId, t.name)],
+);
 
-export const subcategories = sqliteTable(
+export const subcategories = pgTable.withRLS(
   'subcategories',
   {
-    id: integer().primaryKey({ autoIncrement: true }),
+    id: id(),
     categoryId: integer('category_id')
       .notNull()
       .references(() => categories.id, { onDelete: 'cascade' }),
@@ -50,10 +68,10 @@ export const subcategories = sqliteTable(
   ],
 );
 
-export const expenses = sqliteTable(
+export const expenses = pgTable.withRLS(
   'expenses',
   {
-    id: integer().primaryKey({ autoIncrement: true }),
+    id: id(),
     periodId: integer('period_id')
       .notNull()
       .references(() => periods.id, { onDelete: 'cascade' }),
@@ -63,9 +81,7 @@ export const expenses = sqliteTable(
       .references(() => subcategories.id),
     title: text().notNull(),
     amount: integer().notNull(),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' })
-      .notNull()
-      .default(sql`(unixepoch() * 1000)`),
+    createdAt: moment('created_at').notNull().defaultNow(),
   },
   (t) => [
     index('expenses_period_id_idx').on(t.periodId, t.id),

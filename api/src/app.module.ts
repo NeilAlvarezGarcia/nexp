@@ -3,8 +3,10 @@ import { APP_PIPE } from '@nestjs/core';
 import { DrizzleModule } from '@nestjs/drizzle';
 import { createObserveModule } from '@nestjs/observe';
 import { AppController } from './app.controller.js';
+import { AuthModule } from './auth/auth.module.js';
 import { CategoriesModule } from './categories/categories.module.js';
-import { createDatabase } from './db/database.js';
+import type { Database } from './db/database.js';
+import { DATABASE, DatabaseModule } from './db/database.module.js';
 import { ExpensesModule } from './expenses/expenses.module.js';
 import { PeriodsModule } from './periods/periods.module.js';
 
@@ -21,8 +23,11 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       serviceId: 'api',
     }),
     DrizzleModule.forRootAsync({
-      useFactory: async () => ({ db: await createDatabase() }),
+      imports: [DatabaseModule],
+      inject: [DATABASE],
+      useFactory: (db: Database) => ({ db }),
     }),
+    AuthModule,
     PeriodsModule,
     CategoriesModule,
     ExpensesModule,
