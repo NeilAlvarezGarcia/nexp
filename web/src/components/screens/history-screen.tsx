@@ -257,10 +257,14 @@ export function HistoryScreen() {
                   <Link href={`/periods/${period.id}`} className="row row-link">
                     <span className="grow">
                       <span className="title">{t.periodMonth(period.name)}</span>
+                      {/* On its own line: after the amounts, a phone cuts it off. */}
+                      {period.closedAt && (
+                        <span className="sub">
+                          {t.history.range(t.day(period.openedAt), t.day(period.closedAt))}
+                        </span>
+                      )}
                       <span className="sub num">
                         {t.budget.of(t.money(period.spent), t.money(period.budget))}
-                        {period.closedAt &&
-                          ` · ${t.history.range(t.day(period.openedAt), t.day(period.closedAt))}`}
                       </span>
                     </span>
                     <span className={`pill ${left < 0 ? "rose" : "green"}`}>
