@@ -1,6 +1,7 @@
 import { COLOR_KEYS, type CategoryColor } from "./colors";
 import { toDay } from "../format";
 import { currentTranslations } from "../i18n";
+import { canClose, closableFrom } from "../periods";
 import { readDb, writeDb } from "./local-db";
 import {
   openedKey,
@@ -191,6 +192,9 @@ export const localStore: DataStore = {
     const db = read();
     const row = findPeriod(db, id);
     if (row.status === "closed") fail(errors().alreadyClosed);
+    if (!canClose(row.name)) {
+      fail(errors().tooEarlyToClose(currentTranslations().day(toDay(closableFrom(row.name)!))));
+    }
     row.status = "closed";
     row.closedAt = new Date().toISOString();
     touch(row);

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { store, type CategorySpent, type Period } from "@/lib/data";
+import { toDay } from "@/lib/format";
+import { canClose, closableFrom, nextPeriodName } from "@/lib/periods";
 import { budgetStatus, PILL_CLASS } from "@/lib/budget";
 import { useLoad } from "@/lib/use-load";
 import { Modal, useConfirm } from "./dialog";
@@ -101,6 +103,8 @@ export function PeriodDashboard({
   );
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
+  // Read once, on the device: the day decides whether the month can be closed.
+  const [today] = useState(() => new Date());
   const action = useAction();
   const confirm = useConfirm();
   const router = useRouter();
@@ -120,19 +124,39 @@ export function PeriodDashboard({
   const remaining = period.budget - period.spent;
   const base = `/periods/${period.id}`;
   const name = t.periodName(period.name);
+  // A month is closed once it is over, or on its last day.
+  const closable = canClose(period.name, today);
+  const closeDay = closableFrom(period.name);
 
   async function setStatus(next: "close" | "reopen") {
+    // With a fixed budget, closing a month opens the next one: nothing to ask.
+    let following: { name: string; budget: number } | null = null;
     if (next === "close") {
+      const [fixedBudget, periods] = await Promise.all([
+        store.getFixedBudget(),
+        store.listPeriods(),
+      ]);
+      if (fixedBudget !== null) {
+        following = {
+          name: nextPeriodName(periods.map((other) => other.name)),
+          budget: fixedBudget,
+        };
+      }
       const confirmed = await confirm({
         title: t.period.closeQuestion(name),
-        message: t.period.closeMessage,
+        // The next month opens, so this one can't simply be reopened later.
+        message: following
+          ? t.period.closeOpensNext(t.periodName(following.name), t.money(following.budget))
+          : t.period.closeMessage,
         confirmLabel: t.period.closeMonth,
       });
       if (!confirmed) return;
     }
-    const done = await action.run(() =>
-      next === "close" ? store.closePeriod(period.id) : store.reopenPeriod(period.id),
-    );
+    const done = await action.run(async () => {
+      if (next === "reopen") return store.reopenPeriod(period.id);
+      await store.closePeriod(period.id);
+      if (following) await store.openPeriod(following);
+    });
     if (done) {
       reload();
       onStatusChange?.();
@@ -196,7 +220,7 @@ export function PeriodDashboard({
               <button
                 type="button"
                 className="btn sm"
-                disabled={action.busy}
+                disabled={action.busy || (open && !closable)}
                 onClick={() => setStatus(open ? "close" : "reopen")}
               >
                 {open ? t.period.closeMonth : t.period.reopen}
@@ -206,6 +230,9 @@ export function PeriodDashboard({
         </div>
       </section>
 
+      {open && !closable && closeDay && (
+        <p className="muted small">{t.period.closeFrom(t.day(toDay(closeDay)))}</p>
+      )}
       <ErrorNote message={action.error} />
 
       <Modal open={editing && open} title={t.period.editBudget} onClose={() => setEditing(false)}>
