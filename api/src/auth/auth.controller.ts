@@ -1,10 +1,13 @@
 import { Body, Controller, Get, Headers, HttpCode, Post } from '@nestjs/common';
 import { CurrentUser, Public } from '@nestjs/authentication';
+import { AccountService } from './account.service.js';
 import {
+  changePasswordSchema,
   credentialsSchema,
   emailSchema,
   passwordSchema,
   refreshSchema,
+  type ChangePasswordBody,
   type Credentials,
   type EmailBody,
   type PasswordBody,
@@ -40,7 +43,10 @@ function bearer(authorization: string): string {
  */
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly supabase: SupabaseAuthClient) {}
+  constructor(
+    private readonly supabase: SupabaseAuthClient,
+    private readonly account: AccountService,
+  ) {}
 
   /** `session` is null when the account must be confirmed by email first. */
   @Public()
@@ -110,5 +116,28 @@ export class AuthController {
     @Body({ schema: passwordSchema }) body: PasswordBody,
   ) {
     await this.supabase.updatePassword(bearer(authorization), body.password);
+  }
+
+  /** From the account page: the current password is asked for again. */
+  @Post('change-password')
+  @HttpCode(204)
+  async changePassword(
+    @CurrentUser() user: User,
+    @Headers('authorization') authorization: string,
+    @Body({ schema: changePasswordSchema }) body: ChangePasswordBody,
+  ) {
+    await this.supabase.verifyPassword(user.email, body.currentPassword);
+    await this.supabase.updatePassword(bearer(authorization), body.password);
+  }
+
+  /** Deletes the account and everything it owns, for good. */
+  @Post('delete-account')
+  @HttpCode(204)
+  async deleteAccount(
+    @CurrentUser() user: User,
+    @Body({ schema: passwordSchema }) body: PasswordBody,
+  ) {
+    await this.supabase.verifyPassword(user.email, body.password);
+    await this.account.delete(user.id);
   }
 }

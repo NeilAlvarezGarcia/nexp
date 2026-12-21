@@ -20,6 +20,7 @@ function messageOf(error: unknown, t: Translations): string {
     email_exists: t.auth.errors.userExists,
     weak_password: t.auth.errors.weakPassword,
     same_password: t.auth.errors.samePassword,
+    wrong_password: t.auth.errors.wrongPassword,
     over_email_send_rate_limit: t.auth.errors.tooManyRequests,
     over_request_rate_limit: t.auth.errors.tooManyRequests,
     email_address_invalid: t.auth.errors.invalidEmail,
@@ -33,7 +34,7 @@ function messageOf(error: unknown, t: Translations): string {
 }
 
 /** Runs an API call from a form and keeps its error, translated, for display. */
-function useAuthAction() {
+export function useAuthAction() {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -97,12 +98,15 @@ function EmailField({ value, onChange }: { value: string; onChange: (value: stri
 
 const PASSWORD_MIN = 8;
 
-function PasswordField({
+export function PasswordField({
   value,
   onChange,
   isNew = false,
   label,
+  id = "auth-password",
 }: {
+  /** Needed when a screen has more than one. */
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   /** A password being chosen: it has a minimum length, and password managers save it. */
@@ -112,9 +116,9 @@ function PasswordField({
   const t = useT();
   return (
     <div className="field">
-      <label htmlFor="auth-password">{label ?? t.auth.password}</label>
+      <label htmlFor={id}>{label ?? t.auth.password}</label>
       <input
-        id="auth-password"
+        id={id}
         className="input"
         type="password"
         autoComplete={isNew ? "new-password" : "current-password"}

@@ -61,3 +61,9 @@ export const PencilIcon = (p: Props) => (
     <path d="M5 19h3.5L19 8.5 15.5 5 5 15.5z" />
   </Icon>
 );
+export const UserIcon = (p: Props) => (
+  <Icon {...p}>
+    <circle cx="12" cy="8.5" r="3.5" />
+    <path d="M5 19.5a7 7 0 0 1 14 0" />
+  </Icon>
+);

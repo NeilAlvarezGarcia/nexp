@@ -30,6 +30,13 @@ export interface DataStore {
   /** Only the newest period, and only while no period is open. */
   reopenPeriod(id: number): Promise<Period>;
 
+  /**
+   * The budget every new period gets, or `null` when it varies and is asked
+   * for each time one is opened.
+   */
+  getFixedBudget(): Promise<number | null>;
+  setFixedBudget(budget: number | null): Promise<void>;
+
   periodSummary(periodId: number): Promise<PeriodSummary>;
   categoryDetail(periodId: number, categoryId: number): Promise<CategoryDetail>;
 

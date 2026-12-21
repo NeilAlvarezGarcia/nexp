@@ -29,6 +29,8 @@ type Db = {
   categories: CategoryRow[];
   subcategories: SubcategoryRow[];
   expenses: ExpenseRow[];
+  /** Missing, like `null`, when the budget is chosen for each period. */
+  fixedBudget?: number | null;
 };
 
 /** The error messages, in the language the page is in. */
@@ -143,6 +145,11 @@ function validDay(date: string): string {
 const sortKey = (row: ExpenseRow) => `${dateOf(row)}#${String(row.id).padStart(12, "0")}`;
 const newestFirst = (a: ExpenseRow, b: ExpenseRow) => sortKey(b).localeCompare(sortKey(a));
 
+/** Forgets everything kept in this browser: the account it belonged to is gone. */
+export function eraseLocalData(): void {
+  localStorage.removeItem(KEY);
+}
+
 export const localStore: DataStore = {
   async listPeriods() {
     const db = read();
@@ -211,6 +218,16 @@ export const localStore: DataStore = {
     row.closedAt = null;
     write(db);
     return withSpent(db, row);
+  },
+
+  async getFixedBudget() {
+    return read().fixedBudget ?? null;
+  },
+
+  async setFixedBudget(budget) {
+    const db = read();
+    db.fixedBudget = budget === null ? null : wholeAmount(budget, "budget", 0);
+    write(db);
   },
 
   async periodSummary(periodId) {

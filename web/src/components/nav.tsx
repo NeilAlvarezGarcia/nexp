@@ -3,9 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { signOut, useAuth } from "./auth";
+import { useAuth } from "./auth";
 import { usePath, useT } from "./i18n";
-import { CalendarIcon, HomeIcon, TagIcon } from "./icons";
+import { CalendarIcon, HomeIcon, TagIcon, UserIcon } from "./icons";
 
 const TABS = [
   { href: "/", label: "home", icon: HomeIcon },
@@ -44,6 +44,26 @@ function NavTabs() {
   );
 }
 
+/** The way to the account page: who is signed in, password, sign out. */
+function ProfileLink({ pathname }: { pathname: string | null }) {
+  const t = useT();
+  return (
+    <Link
+      href="/account"
+      className="btn icon-only profile"
+      aria-label={t.nav.account}
+      title={t.nav.account}
+      aria-current={pathname?.startsWith("/account") ? "page" : undefined}
+    >
+      <UserIcon />
+    </Link>
+  );
+}
+
+function ActiveProfileLink() {
+  return <ProfileLink pathname={usePath()} />;
+}
+
 export function TopNav() {
   const t = useT();
   const { status } = useAuth();
@@ -57,14 +77,10 @@ export function TopNav() {
         <nav className="tabs-nav" aria-label={t.nav.main}>
           <NavTabs />
         </nav>
-        {status === "signedIn" && (
-          <button
-            type="button"
-            className="btn ghost sm signout"
-            onClick={() => void signOut()}
-          >
-            {t.auth.signOut}
-          </button>
+        {(status === "signedIn" || status === "off") && (
+          <Suspense fallback={<ProfileLink pathname={null} />}>
+            <ActiveProfileLink />
+          </Suspense>
         )}
       </div>
     </header>

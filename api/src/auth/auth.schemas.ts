@@ -17,3 +17,9 @@ export type RefreshBody = z.infer<typeof refreshSchema>;
 
 export const passwordSchema = z.object({ password });
 export type PasswordBody = z.infer<typeof passwordSchema>;
+
+export const changePasswordSchema = z.object({
+  currentPassword: password,
+  password,
+});
+export type ChangePasswordBody = z.infer<typeof changePasswordSchema>;

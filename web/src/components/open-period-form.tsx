@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { store } from "@/lib/data";
 import { MONTHS } from "@/lib/i18n";
@@ -12,8 +13,11 @@ import { MoneyInput, ErrorNote, useAction } from "./ui";
  */
 export function OpenPeriodForm({
   existingNames,
+  fixedBudget,
   onOpened,
 }: {
+  /** The budget every month gets. `null` when it varies: the form asks for it. */
+  fixedBudget: number | null;
   /** Names of the periods that exist: their months can't be picked again. */
   existingNames: string[];
   onOpened: () => void;
@@ -42,7 +46,7 @@ export function OpenPeriodForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (await run(() => store.openPeriod({ name: nameOf(selected), budget: budget ?? 0 }))) {
+    if (await run(() => store.openPeriod({ name: nameOf(selected), budget: fixedBudget ?? budget ?? 0 }))) {
       onOpened();
     }
   }
@@ -52,7 +56,7 @@ export function OpenPeriodForm({
       <div className="card-head">
         <div>
           <h2>{t.home.openAMonth}</h2>
-          <p>{t.home.pickMonth}</p>
+          <p>{fixedBudget === null ? t.home.pickMonth : t.home.pickMonthOnly}</p>
         </div>
       </div>
       <form className="card-body form" style={{ paddingTop: 0 }} onSubmit={submit}>
@@ -77,11 +81,21 @@ export function OpenPeriodForm({
             </span>
           </div>
         </div>
-        <div className="field">
-          <label htmlFor="period-budget">{t.budget.budget}</label>
-          <MoneyInput id="period-budget" value={budget} onChange={setBudget} />
-          <span className="hint">{t.home.changeLater}</span>
-        </div>
+        {fixedBudget === null ? (
+          <div className="field">
+            <label htmlFor="period-budget">{t.budget.budget}</label>
+            <MoneyInput id="period-budget" value={budget} onChange={setBudget} />
+            <span className="hint">{t.home.changeLater}</span>
+          </div>
+        ) : (
+          <div className="field">
+            <span className="label">{t.budget.budget}</span>
+            <span className="fixed-budget num">{t.money(fixedBudget)}</span>
+            <span className="hint">
+              {t.home.fixedBudget} <Link href="/account">{t.home.changeIt}</Link>
+            </span>
+          </div>
+        )}
         <ErrorNote message={error} />
         <button className="btn primary block" disabled={busy}>
           {t.home.open(t.periodName(nameOf(selected)))}

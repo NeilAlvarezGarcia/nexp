@@ -87,6 +87,7 @@ const ACCOUNT = randomUUID();
 
 describe('Expense API (e2e)', () => {
   let app: INestApplication<App>;
+  let database: ReturnType<typeof drizzle>;
   const user = randomUUID();
   /** Requests as `user`, unless another token is given. */
   const api = (token = tokenFor(user)) => {
@@ -104,6 +105,11 @@ describe('Expense API (e2e)', () => {
     // Postgres in memory, set up by the same migrations Supabase gets.
     const db = drizzle({ client: new PGlite() });
     await migrate(db, { migrationsFolder: './drizzle' });
+    // Supabase's own table of accounts, as far as this API touches it.
+    await db.execute('create schema auth');
+    await db.execute('create table auth.users (id uuid primary key)');
+    await db.execute(`insert into auth.users values ('${ACCOUNT}')`);
+    database = db;
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -231,6 +237,81 @@ describe('Expense API (e2e)', () => {
     await server.post('/auth/sign-out').expect(401);
     await signedIn.post('/auth/sign-out').expect(204);
     expect(sent.at(-1)).toMatchObject({ method: 'POST', path: '/logout' });
+  });
+
+  it('changes the password and deletes the account, given the password', async () => {
+    const account = api(tokenFor(ACCOUNT, { email: 'a@b.co' }));
+    const accounts = async () =>
+      (await database.execute('select id from auth.users')).rows.length;
+
+    await request(app.getHttpServer())
+      .post('/auth/change-password')
+      .send({ currentPassword: 'right-password', password: 'a-new-password' })
+      .expect(401);
+    sent.length = 0;
+    const wrong = await account
+      .post('/auth/change-password')
+      .send({ currentPassword: 'wrong', password: 'a-new-password' })
+      .expect(400);
+    expect(wrong.body.errorCode).toBe('wrong_password');
+    // Nothing was changed.
+    expect(sent.some(({ path }) => path === '/user')).toBe(false);
+
+    await account
+      .post('/auth/change-password')
+      .send({ currentPassword: 'right-password', password: 'a-new-password' })
+      .expect(204);
+    // Checked the password, ended the session that took, then changed it.
+    expect(sent.map(({ path }) => path).slice(-3)).toEqual([
+      '/token',
+      '/logout',
+      '/user',
+    ]);
+
+    const period = (
+      await account
+        .post('/periods')
+        .send({ name: 'To delete', budget: 100 })
+        .expect(201)
+    ).body;
+    const category = (
+      await account.post('/categories').send({ name: 'Mine' }).expect(201)
+    ).body;
+    const subcategory = (
+      await account
+        .post(`/categories/${category.id}/subcategories`)
+        .send({ name: 'Sub' })
+        .expect(201)
+    ).body;
+    await account
+      .post(`/periods/${period.id}/expenses`)
+      .send({ subcategoryId: subcategory.id, title: 'Thing', amount: 5 })
+      .expect(201);
+    // Somebody else's data, which must survive.
+    const other = api(tokenFor(randomUUID()));
+    await other.post('/categories').send({ name: 'Theirs' }).expect(201);
+
+    await account
+      .post('/auth/delete-account')
+      .send({ password: 'wrong' })
+      .expect(400);
+    expect(await accounts()).toBe(1);
+    await account
+      .get('/periods')
+      .expect(200)
+      .expect([{ ...period, spent: 5 }]);
+
+    await account
+      .post('/auth/delete-account')
+      .send({ password: 'right-password' })
+      .expect(204);
+    expect(await accounts()).toBe(0);
+    await account.get('/periods').expect(200).expect([]);
+    await account.get('/categories').expect(200).expect([]);
+    const theirs = (await other.get('/categories').expect(200)).body;
+    expect(theirs.map(({ name }: { name: string }) => name)).toContain(
+      'Theirs',
+    );
   });
 
   it("keeps each user's data apart", async () => {

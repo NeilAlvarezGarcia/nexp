@@ -16,7 +16,7 @@ export const es: Messages = {
   renameItem: (name) => `Renombrar ${name}`,
   deleteItemQuestion: (name) => `¿Eliminar ${name}?`,
 
-  nav: { main: "Principal", home: "Inicio", history: "Historial", categories: "Categorías" },
+  nav: { main: "Principal", home: "Inicio", history: "Historial", categories: "Categorías", account: "Cuenta" },
 
   budget: {
     budget: "Presupuesto",
@@ -39,6 +39,9 @@ export const es: Messages = {
     openOne: "Abre uno para empezar a registrar tus gastos.",
     openAMonth: "Abrir un mes",
     pickMonth: "Elige el mes y define su presupuesto.",
+    pickMonthOnly: "Elige el mes. Recibe tu presupuesto fijo.",
+    fixedBudget: "Tu presupuesto fijo.",
+    changeIt: "Cambiarlo",
     month: "Mes",
     alreadyExists: " (ya existe)",
     year: (year) => `Año ${year}`,
@@ -190,10 +193,32 @@ export const es: Messages = {
       userExists: "Este correo ya tiene una cuenta. Inicia sesión.",
       weakPassword: "Esta contraseña es muy débil. Elige una más larga.",
       samePassword: "Elige una contraseña distinta a la actual.",
+      wrongPassword: "Contraseña incorrecta.",
       tooManyRequests: "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
       invalidEmail: "Escribe un correo electrónico válido.",
       network: "No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
     },
+  },
+
+  account: {
+    budget: "Presupuesto mensual",
+    budgetFixed: "Fijo",
+    budgetFixedHint: "Todos los meses reciben el mismo presupuesto.",
+    budgetVaries: "Variable",
+    budgetVariesHint: "Defines el presupuesto cada vez que abres un mes.",
+    budgetEachMonth: "Presupuesto para cada mes",
+    budgetApplies: "Aplica a los meses que abras desde ahora.",
+    change: "Cambiar",
+    signedIn: "Sesión iniciada en este dispositivo",
+    signOutHint: "Tus datos se quedan en este dispositivo. Vuelve a iniciar sesión cuando quieras.",
+    changePassword: "Cambiar contraseña",
+    currentPassword: "Contraseña actual",
+    delete: "Eliminar cuenta",
+    deleteHint: "Elimina tu cuenta y todos tus datos.",
+    deleteQuestion: "¿Eliminar tu cuenta?",
+    deleteWarning: (email) =>
+      `${email} y todo lo que tiene guardado se eliminará, también en este dispositivo. Esto no se puede deshacer.`,
+    deleteConfirm: "Escribe tu contraseña para confirmar",
   },
 
   errors: {

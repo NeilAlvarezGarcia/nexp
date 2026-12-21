@@ -17,7 +17,7 @@ export const en = {
   renameItem: (name: string) => `Rename ${name}`,
   deleteItemQuestion: (name: string) => `Delete ${name}?`,
 
-  nav: { main: "Main", home: "Home", history: "History", categories: "Categories" },
+  nav: { main: "Main", home: "Home", history: "History", categories: "Categories", account: "Account" },
 
   budget: {
     budget: "Budget",
@@ -40,6 +40,9 @@ export const en = {
     openOne: "Open one to start tracking what you spend.",
     openAMonth: "Open a month",
     pickMonth: "Pick the month and set a budget for it.",
+    pickMonthOnly: "Pick the month. It gets your fixed budget.",
+    fixedBudget: "Your fixed budget.",
+    changeIt: "Change it",
     month: "Month",
     alreadyExists: " (already exists)",
     year: (year: number) => `Year ${year}`,
@@ -188,10 +191,32 @@ export const en = {
       userExists: "This email already has an account. Sign in instead.",
       weakPassword: "This password is too weak. Choose a longer one.",
       samePassword: "Choose a password different from the current one.",
+      wrongPassword: "Wrong password.",
       tooManyRequests: "Too many attempts. Wait a moment and try again.",
       invalidEmail: "Enter a valid email address.",
       network: "Couldn't reach the server. Check your connection and try again.",
     },
+  },
+
+  account: {
+    budget: "Monthly budget",
+    budgetFixed: "Fixed",
+    budgetFixedHint: "Every month gets the same budget.",
+    budgetVaries: "Varies",
+    budgetVariesHint: "You set the budget each time you open a month.",
+    budgetEachMonth: "Budget for every month",
+    budgetApplies: "It applies to the months you open from now on.",
+    change: "Change",
+    signedIn: "Signed in on this device",
+    signOutHint: "Your data stays on this device. Sign in again whenever you like.",
+    changePassword: "Change password",
+    currentPassword: "Current password",
+    delete: "Delete account",
+    deleteHint: "Deletes your account and all your data.",
+    deleteQuestion: "Delete your account?",
+    deleteWarning: (email: string) =>
+      `${email} and everything it has saved will be deleted, on this device too. This can't be undone.`,
+    deleteConfirm: "Enter your password to confirm",
   },
 
   // What the store answers when a rule is broken.

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthenticationModule } from '@nestjs/authentication';
+import { AccountService } from './account.service.js';
 import { AuthController } from './auth.controller.js';
 import { SupabaseAuthClient } from './supabase-auth.client.js';
 import { SupabaseAuth } from './supabase-auth.provider.js';
@@ -15,6 +16,7 @@ import { SUPABASE_AUTH, supabaseAuthConfig } from './supabase.config.js';
   imports: [AuthenticationModule.forRoot({})],
   controllers: [AuthController],
   providers: [
+    AccountService,
     SupabaseAuthClient,
     { provide: SUPABASE_AUTH, useFactory: supabaseAuthConfig },
     SupabaseAuth,

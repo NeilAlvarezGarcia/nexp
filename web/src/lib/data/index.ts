@@ -1,4 +1,6 @@
 import { localStore } from "./local-store";
+
+export { eraseLocalData } from "./local-store";
 import type { DataStore } from "./store";
 
 // The one place that decides where data lives. To move to a database, write a

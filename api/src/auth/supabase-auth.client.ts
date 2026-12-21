@@ -137,6 +137,32 @@ export class SupabaseAuthClient {
     );
   }
 
+  /**
+   * Checks that `password` is this account's, before a change that the access
+   * token alone shouldn't allow. A wrong one is a 400 with `wrong_password`:
+   * not a 401, which would tell the client its session is over.
+   */
+  async verifyPassword(email: string | null, password: string): Promise<void> {
+    let session: Session;
+    try {
+      session = await this.signIn(email ?? '', password);
+    } catch (error) {
+      if (error instanceof HttpException && error.getStatus() === 400) {
+        throw new HttpException(
+          {
+            statusCode: 400,
+            message: 'Wrong password',
+            errorCode: 'wrong_password',
+          },
+          400,
+        );
+      }
+      throw error;
+    }
+    // Checking signed in a second time: that session isn't kept.
+    await this.signOut(session.accessToken).catch(() => {});
+  }
+
   /** Ends this session only: the user's other devices stay signed in. */
   async signOut(accessToken: string): Promise<void> {
     await this.call('POST', '/logout', {

@@ -33,6 +33,18 @@ export function getSession(): Session | null {
   return cached.session;
 }
 
+/** The email the session was issued to, read from its access token. Null if it can't be. */
+export function emailOf(session: Session): string | null {
+  try {
+    const payload = session.accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
+    const { email } = JSON.parse(new TextDecoder().decode(bytes)) as { email?: unknown };
+    return typeof email === "string" && email ? email : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Signs this browser in, or out with `null`. Every tab follows. */
 export function setSession(session: Session | null): void {
   if (session) localStorage.setItem(KEY, JSON.stringify(session));
