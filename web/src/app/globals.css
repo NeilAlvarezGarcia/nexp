@@ -624,6 +624,16 @@ body {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
+/* iOS sizes a date field to its own contents, wider than a narrow pop-up. */
+input[type="date"].input {
+  min-width: 0;
+  max-width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+}
+input[type="date"].input::-webkit-date-and-time-value {
+  text-align: left;
+}
 .input.sm {
   height: 34px;
   padding: 0 12px;

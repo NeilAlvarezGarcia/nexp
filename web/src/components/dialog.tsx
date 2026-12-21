@@ -1,7 +1,18 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useT } from "./i18n";
+import {
+  createContext,
+  Suspense,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { usePath, useT } from "./i18n";
 
 /**
  * A pop-up over the page. Built on <dialog>, so focus stays inside it, Escape
@@ -31,6 +42,19 @@ export function Modal({
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  // Leaving a page hides it rather than unmounting it, and a hidden page keeps
+  // its state. Close on the way out, or the pop-up is back on return.
+  const closeOnLeave = useEffectEvent(() => {
+    if (open) onClose();
+  });
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    return () => {
+      if (dialog?.open) dialog.close();
+      closeOnLeave();
+    };
+  }, []);
 
   return (
     <dialog
@@ -98,6 +122,17 @@ export function useNotify(): Notify {
   return usePopups().notify;
 }
 
+/**
+ * Runs `onLeave` when the path changes. The confirm pop-up sits above the
+ * pages, so it isn't hidden with the one that asked.
+ */
+function OnPathChange({ onLeave }: { onLeave: () => void }) {
+  const path = usePath();
+  const leave = useEffectEvent(onLeave);
+  useLayoutEffect(() => () => leave(), [path]);
+  return null;
+}
+
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   const t = useT();
   const [request, setRequest] = useState<{
@@ -131,6 +166,10 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
   return (
     <ConfirmContext value={popups}>
       {children}
+      {/* The path of a dynamic route isn't known while prerendering. */}
+      <Suspense fallback={null}>
+        <OnPathChange onLeave={() => answer(false)} />
+      </Suspense>
       <Modal
         open={request !== null}
         title={request?.title ?? ""}
