@@ -19,6 +19,8 @@ const PAGES = [
   "/period",
   "/period/category",
   "/sign-in",
+  "/sign-up",
+  "/reset-password",
 ];
 // How long a page waits for the network before the saved copy is shown.
 const PATIENCE = 4000;
