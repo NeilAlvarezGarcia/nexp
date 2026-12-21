@@ -11,6 +11,7 @@ import {
   subscribeToSession,
   type Session,
 } from "@/lib/auth/session";
+import { startSync, syncNow } from "@/lib/data";
 import { usePath } from "./i18n";
 import { Loading } from "./ui";
 
@@ -51,6 +52,8 @@ const within = (routes: string[], pathname: string) =>
 
 /** Ends the session here and, when it can be reached, at the API. */
 export async function signOut(): Promise<void> {
+  // What was changed here goes to the account first, if it can be reached.
+  await syncNow();
   try {
     await api("/auth/sign-out", { method: "POST" });
   } catch {
@@ -74,6 +77,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (authConfigured) void freshSession();
   }, []);
+
+  // The data is this device's first: it syncs with the account when it can.
+  useEffect(() => startSync(), []);
 
   const auth: Auth = !authConfigured
     ? { status: "off" }

@@ -208,14 +208,15 @@ export const en = {
     budgetApplies: "It applies to the months you open from now on.",
     change: "Change",
     signedIn: "Signed in on this device",
-    signOutHint: "Your data stays on this device. Sign in again whenever you like.",
+    synced: "Everything is saved to your account. Sign in on any device to see it.",
+    syncPending: "Some changes are only on this device. They'll be saved to your account when you're online.",
     changePassword: "Change password",
     currentPassword: "Current password",
     delete: "Delete account",
     deleteHint: "Deletes your account and all your data.",
     deleteQuestion: "Delete your account?",
     deleteWarning: (email: string) =>
-      `${email} and everything it has saved will be deleted, on this device too. This can't be undone.`,
+      `${email} and everything it has saved will be deleted. This can't be undone.`,
     deleteConfirm: "Enter your password to confirm",
   },
 

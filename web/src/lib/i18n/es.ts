@@ -210,14 +210,16 @@ export const es: Messages = {
     budgetApplies: "Aplica a los meses que abras desde ahora.",
     change: "Cambiar",
     signedIn: "Sesión iniciada en este dispositivo",
-    signOutHint: "Tus datos se quedan en este dispositivo. Vuelve a iniciar sesión cuando quieras.",
+    synced: "Todo está guardado en tu cuenta. Inicia sesión en cualquier dispositivo para verlo.",
+    syncPending:
+      "Algunos cambios solo están en este dispositivo. Se guardarán en tu cuenta cuando tengas conexión.",
     changePassword: "Cambiar contraseña",
     currentPassword: "Contraseña actual",
     delete: "Eliminar cuenta",
     deleteHint: "Elimina tu cuenta y todos tus datos.",
     deleteQuestion: "¿Eliminar tu cuenta?",
     deleteWarning: (email) =>
-      `${email} y todo lo que tiene guardado se eliminará, también en este dispositivo. Esto no se puede deshacer.`,
+      `${email} y todo lo que tiene guardado se eliminará. Esto no se puede deshacer.`,
     deleteConfirm: "Escribe tu contraseña para confirmar",
   },
 

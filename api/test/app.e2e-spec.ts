@@ -85,6 +85,9 @@ async function supabaseAuth(input: RequestInfo | URL, init?: RequestInit) {
 }
 const ACCOUNT = randomUUID();
 
+/** The app's data with nothing in it. */
+const empty = { periods: [], categories: [], subcategories: [], expenses: [] };
+
 describe('Expense API (e2e)', () => {
   let app: INestApplication<App>;
   let database: ReturnType<typeof drizzle>;
@@ -97,6 +100,7 @@ describe('Expense API (e2e)', () => {
       get: (url: string) => as(server.get(url)),
       post: (url: string) => as(server.post(url)),
       patch: (url: string) => as(server.patch(url)),
+      put: (url: string) => as(server.put(url)),
       delete: (url: string) => as(server.delete(url)),
     };
   };
@@ -287,6 +291,10 @@ describe('Expense API (e2e)', () => {
       .post(`/periods/${period.id}/expenses`)
       .send({ subcategoryId: subcategory.id, title: 'Thing', amount: 5 })
       .expect(201);
+    await account
+      .put('/data')
+      .send({ baseVersion: 0, data: empty })
+      .expect(200);
     // Somebody else's data, which must survive.
     const other = api(tokenFor(randomUUID()));
     await other.post('/categories').send({ name: 'Theirs' }).expect(201);
@@ -308,10 +316,45 @@ describe('Expense API (e2e)', () => {
     expect(await accounts()).toBe(0);
     await account.get('/periods').expect(200).expect([]);
     await account.get('/categories').expect(200).expect([]);
+    await account.get('/data').expect(200).expect({ version: 0, data: null });
     const theirs = (await other.get('/categories').expect(200)).body;
     expect(theirs.map(({ name }: { name: string }) => name)).toContain(
       'Theirs',
     );
+  });
+
+  it("syncs a user's data between devices, one save at a time", async () => {
+    const mine = api(tokenFor(randomUUID()));
+    const theirs = api(tokenFor(randomUUID()));
+    await mine.get('/data').expect(200).expect({ version: 0, data: null });
+    await request(app.getHttpServer()).get('/data').expect(401);
+
+    const first = { ...empty, periods: [{ id: 1, name: 'May 2026' }] };
+    await mine
+      .put('/data')
+      .send({ baseVersion: 0, data: first })
+      .expect(200)
+      .expect({ version: 1 });
+    await mine.get('/data').expect(200).expect({ version: 1, data: first });
+    await theirs.get('/data').expect(200).expect({ version: 0, data: null });
+
+    // A second device that hasn't seen version 1 can't save over it.
+    const stale = await mine
+      .put('/data')
+      .send({ baseVersion: 0, data: empty })
+      .expect(409);
+    expect(stale.body.errorCode).toBe('version_conflict');
+
+    const second = { ...first, fixedBudget: 500, deleted: { 7: 1 } };
+    await mine
+      .put('/data')
+      .send({ baseVersion: 1, data: second })
+      .expect(200)
+      .expect({ version: 2 });
+    await mine.put('/data').send({ baseVersion: 1, data: first }).expect(409);
+    await mine.get('/data').expect(200).expect({ version: 2, data: second });
+
+    await mine.put('/data').send({ baseVersion: 2, data: {} }).expect(400);
   });
 
   it("keeps each user's data apart", async () => {

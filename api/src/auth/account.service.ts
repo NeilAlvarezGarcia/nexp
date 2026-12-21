@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { eq, sql } from 'drizzle-orm';
 import type { Database } from '../db/database.js';
-import { categories, periods } from '../db/schema.js';
+import { categories, periods, userData } from '../db/schema.js';
 
 @Injectable()
 export class AccountService {
@@ -19,6 +19,7 @@ export class AccountService {
       // Periods first: they take their expenses, which hold on to subcategories.
       await tx.delete(periods).where(eq(periods.userId, userId));
       await tx.delete(categories).where(eq(categories.userId, userId));
+      await tx.delete(userData).where(eq(userData.userId, userId));
       await tx.execute(sql`delete from auth.users where id = ${userId}`);
     });
   }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useT } from "@/components/i18n";
+import { onDataReplaced } from "./data/local-db";
 import { errorMessage } from "./format";
 
 /**
@@ -26,6 +27,8 @@ export function useLoad<T>(key: string, load: () => Promise<T>) {
   }, [key, version]);
 
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // A sync brought changes from another device: what is on screen is out of date.
+  useEffect(() => onDataReplaced(reload), [reload]);
   const current = state.key === key ? state : undefined;
   const error = current?.failure && errorMessage(current.failure.error, t.somethingWrong);
   return { data: current?.data, error, reload };

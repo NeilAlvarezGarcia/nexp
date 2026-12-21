@@ -33,16 +33,34 @@ export function getSession(): Session | null {
   return cached.session;
 }
 
-/** The email the session was issued to, read from its access token. Null if it can't be. */
-export function emailOf(session: Session): string | null {
-  try {
-    const payload = session.accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const bytes = Uint8Array.from(atob(payload), (char) => char.charCodeAt(0));
-    const { email } = JSON.parse(new TextDecoder().decode(bytes)) as { email?: unknown };
-    return typeof email === "string" && email ? email : null;
-  } catch {
-    return null;
+// Read on every access to the data, so the last token's claims are kept.
+let claims: { token: string; sub: string | null; email: string | null } | undefined;
+
+/** What the access token says about its user. Nulls when it can't be read. */
+function claimsOf(session: Session) {
+  if (claims?.token !== session.accessToken) {
+    const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+    let payload: { sub?: unknown; email?: unknown } = {};
+    try {
+      const part = session.accessToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const bytes = Uint8Array.from(atob(part), (char) => char.charCodeAt(0));
+      payload = JSON.parse(new TextDecoder().decode(bytes)) as typeof payload;
+    } catch {
+      // Not a token we can read: nobody we know.
+    }
+    claims = { token: session.accessToken, sub: text(payload.sub), email: text(payload.email) };
   }
+  return claims;
+}
+
+/** The email the session was issued to. */
+export function emailOf(session: Session): string | null {
+  return claimsOf(session).email;
+}
+
+/** The id of the session's user: what their data is kept under. */
+export function userIdOf(session: Session): string | null {
+  return claimsOf(session).sub;
 }
 
 /** Signs this browser in, or out with `null`. Every tab follows. */

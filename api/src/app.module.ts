@@ -9,6 +9,7 @@ import type { Database } from './db/database.js';
 import { DATABASE, DatabaseModule } from './db/database.module.js';
 import { ExpensesModule } from './expenses/expenses.module.js';
 import { PeriodsModule } from './periods/periods.module.js';
+import { SyncModule } from './sync/sync.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -31,6 +32,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PeriodsModule,
     CategoriesModule,
     ExpensesModule,
+    SyncModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_PIPE, useClass: StandardSchemaValidationPipe }],

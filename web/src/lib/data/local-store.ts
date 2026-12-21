@@ -1,49 +1,47 @@
 import { COLOR_KEYS, type CategoryColor } from "./colors";
 import { toDay } from "../format";
 import { currentTranslations } from "../i18n";
+import { readDb, writeDb } from "./local-db";
+import {
+  openedKey,
+  type CategoryRow,
+  type Db,
+  type ExpenseRow,
+  type PeriodRow,
+  type SubcategoryRow,
+} from "./merge";
 import { StoreError, type DataStore } from "./store";
 import type { CategorySpent, Expense, Period, SubcategorySpent } from "./types";
 
-// A DataStore kept in this browser's localStorage, as one JSON document.
-// It enforces the same rules as the API in `api/`.
-
-const KEY = "n-exp:v1";
-
-type PeriodRow = Omit<Period, "spent" | "canReopen">;
-type ExpenseRow = {
-  id: number;
-  periodId: number;
-  subcategoryId: number;
-  title: string;
-  amount: number;
-  /** Missing on expenses saved before a date could be chosen. */
-  date?: string;
-  createdAt: string;
-};
-// `budget` and `color` are missing on categories saved before they existed.
-type CategoryRow = { id: number; name: string; budget?: number | null; color?: CategoryColor };
-type SubcategoryRow = { id: number; categoryId: number; name: string; color?: CategoryColor };
-type Db = {
-  nextId: number;
-  periods: PeriodRow[];
-  categories: CategoryRow[];
-  subcategories: SubcategoryRow[];
-  expenses: ExpenseRow[];
-  /** Missing, like `null`, when the budget is chosen for each period. */
-  fixedBudget?: number | null;
-};
+// A DataStore kept in this browser, so the app works offline. With sign-in,
+// `./sync.ts` keeps it in step with the account's copy on the server: for
+// that, every row carries when it last changed, and a deleted one leaves its
+// id behind.
 
 /** The error messages, in the language the page is in. */
 const errors = () => currentTranslations().errors;
 
-function read(): Db {
-  const raw = localStorage.getItem(KEY);
-  if (raw) return JSON.parse(raw) as Db;
-  return { nextId: 1, periods: [], categories: [], subcategories: [], expenses: [] };
+const read = (): Db => readDb();
+const write = (db: Db): void => writeDb(db);
+
+/**
+ * An id no other device will give out: two can create rows while apart.
+ * Random, so it says nothing about order.
+ */
+function newId(): number {
+  return 1_000_000 + Math.floor(Math.random() * 9_000_000_000_000_000);
 }
 
-function write(db: Db): void {
-  localStorage.setItem(KEY, JSON.stringify(db));
+/** Marks a row as changed now: the later change wins when devices sync. */
+function touch<T extends object>(row: T): T & { updatedAt: number } {
+  return Object.assign(row, { updatedAt: Date.now() });
+}
+
+/** Remembers that these rows were deleted, so no device brings them back. */
+function bury(db: Db, ...ids: number[]): void {
+  const now = Date.now();
+  db.deleted ??= {};
+  for (const id of ids) db.deleted[id] = now;
 }
 
 function fail(message: string): never {
@@ -65,9 +63,9 @@ const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 const sum = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0);
 
-/** The one created last. */
+/** The one opened last. */
 function isNewest(db: Db, row: PeriodRow): boolean {
-  return db.periods.every((p) => p.id <= row.id);
+  return db.periods.every((p) => openedKey(p) <= openedKey(row));
 }
 
 function withSpent(db: Db, row: PeriodRow): Period {
@@ -142,18 +140,16 @@ function validDay(date: string): string {
 }
 
 /** Where an expense sorts: by its day, then by when it was entered. Also the paging cursor. */
-const sortKey = (row: ExpenseRow) => `${dateOf(row)}#${String(row.id).padStart(12, "0")}`;
+const sortKey = (row: ExpenseRow) =>
+  `${dateOf(row)}#${row.createdAt}#${String(row.id).padStart(16, "0")}`;
 const newestFirst = (a: ExpenseRow, b: ExpenseRow) => sortKey(b).localeCompare(sortKey(a));
-
-/** Forgets everything kept in this browser: the account it belonged to is gone. */
-export function eraseLocalData(): void {
-  localStorage.removeItem(KEY);
-}
 
 export const localStore: DataStore = {
   async listPeriods() {
     const db = read();
-    return db.periods.map((p) => withSpent(db, p)).sort((a, b) => b.id - a.id);
+    return db.periods
+      .map((p) => withSpent(db, p))
+      .sort((a, b) => openedKey(b).localeCompare(openedKey(a)));
   },
 
   async openPeriod(input) {
@@ -161,14 +157,14 @@ export const localStore: DataStore = {
     if (db.periods.some((p) => p.status === "open")) fail(errors().anotherOpen);
     const name = cleanName(input.name);
     if (db.periods.some((p) => sameName(p.name, name))) fail(errors().alreadyExists(currentTranslations().periodName(name)));
-    const row: PeriodRow = {
-      id: db.nextId++,
+    const row: PeriodRow = touch({
+      id: newId(),
       name,
       budget: wholeAmount(input.budget, "budget", 0),
       status: "open",
       openedAt: new Date().toISOString(),
       closedAt: null,
-    };
+    });
     db.periods.push(row);
     write(db);
     return withSpent(db, row);
@@ -186,6 +182,7 @@ export const localStore: DataStore = {
       row.name = name;
     }
     if (changes.budget !== undefined) row.budget = wholeAmount(changes.budget, "budget", 0);
+    touch(row);
     write(db);
     return withSpent(db, row);
   },
@@ -196,6 +193,7 @@ export const localStore: DataStore = {
     if (row.status === "closed") fail(errors().alreadyClosed);
     row.status = "closed";
     row.closedAt = new Date().toISOString();
+    touch(row);
     write(db);
     return withSpent(db, row);
   },
@@ -203,6 +201,7 @@ export const localStore: DataStore = {
   async deletePeriod(id) {
     const db = read();
     findPeriod(db, id);
+    bury(db, id, ...db.expenses.filter((e) => e.periodId === id).map((e) => e.id));
     db.periods = db.periods.filter((p) => p.id !== id);
     db.expenses = db.expenses.filter((e) => e.periodId !== id);
     write(db);
@@ -216,6 +215,7 @@ export const localStore: DataStore = {
     if (!isNewest(db, row)) fail(errors().onlyLatest);
     row.status = "open";
     row.closedAt = null;
+    touch(row);
     write(db);
     return withSpent(db, row);
   },
@@ -227,6 +227,7 @@ export const localStore: DataStore = {
   async setFixedBudget(budget) {
     const db = read();
     db.fixedBudget = budget === null ? null : wholeAmount(budget, "budget", 0);
+    db.fixedBudgetAt = Date.now();
     write(db);
   },
 
@@ -296,15 +297,15 @@ export const localStore: DataStore = {
     if (!db.subcategories.some((s) => s.id === input.subcategoryId)) fail(errors().chooseSubcategory);
     const title = input.title.trim();
     if (!title) fail(errors().enterTitle);
-    const row: ExpenseRow = {
-      id: db.nextId++,
+    const row: ExpenseRow = touch({
+      id: newId(),
       periodId,
       subcategoryId: input.subcategoryId,
       title,
       amount: wholeAmount(input.amount, "amount", 1),
       date: validDay(input.date),
       createdAt: new Date().toISOString(),
-    };
+    });
     db.expenses.push(row);
     write(db);
     return toExpense(db, row);
@@ -321,6 +322,7 @@ export const localStore: DataStore = {
     row.title = title;
     row.amount = wholeAmount(input.amount, "amount", 1);
     row.date = validDay(input.date);
+    touch(row);
     write(db);
     return toExpense(db, row);
   },
@@ -329,6 +331,7 @@ export const localStore: DataStore = {
     const db = read();
     const row = db.expenses.find((e) => e.id === id) ?? fail(errors().expenseNotFound);
     if (findPeriod(db, row.periodId).status !== "open") fail(errors().monthClosed);
+    bury(db, id);
     db.expenses = db.expenses.filter((e) => e.id !== id);
     write(db);
   },
@@ -355,8 +358,8 @@ export const localStore: DataStore = {
     if (db.categories.some((c) => sameName(c.name, clean))) {
       fail(errors().categoryNameExists);
     }
-    const category = { id: db.nextId++, name: clean, budget: null, color: leastUsedColor(db) };
-    db.categories.push(category);
+    const category = { id: newId(), name: clean, budget: null, color: leastUsedColor(db) };
+    db.categories.push(touch({ ...category }));
     write(db);
     return { ...category, subcategories: [] };
   },
@@ -369,6 +372,7 @@ export const localStore: DataStore = {
       fail(errors().categoryNameExists);
     }
     category.name = clean;
+    touch(category);
     write(db);
   },
 
@@ -377,13 +381,16 @@ export const localStore: DataStore = {
     const category = db.categories.find((c) => c.id === id) ?? fail(errors().categoryNotFound);
     if (!COLOR_KEYS.includes(color)) fail(errors().chooseColor);
     // Pin every color first: an unsaved one depends on its position.
-    for (const other of db.categories) other.color = colorOf(db, other);
+    for (const other of db.categories) {
+      if (!other.color) touch(other).color = colorOf(db, other);
+    }
     const used = new Set(db.categories.filter((c) => c.id !== id).map((c) => c.color));
     // Each category gets its own color, until there are more categories than colors.
     if (used.has(color) && used.size < COLOR_KEYS.length) {
       fail(errors().colorUsed);
     }
     category.color = color;
+    touch(category);
     write(db);
   },
 
@@ -391,6 +398,7 @@ export const localStore: DataStore = {
     const db = read();
     const category = db.categories.find((c) => c.id === id) ?? fail(errors().categoryNotFound);
     category.budget = budget === null ? null : wholeAmount(budget, "budget", 0);
+    touch(category);
     write(db);
   },
 
@@ -399,6 +407,7 @@ export const localStore: DataStore = {
     if (!db.categories.some((c) => c.id === id)) fail(errors().categoryNotFound);
     const ids = db.subcategories.filter((s) => s.categoryId === id).map((s) => s.id);
     if (db.expenses.some((e) => ids.includes(e.subcategoryId))) fail(errors().hasExpenses);
+    bury(db, id, ...ids);
     db.categories = db.categories.filter((c) => c.id !== id);
     db.subcategories = db.subcategories.filter((s) => s.categoryId !== id);
     write(db);
@@ -412,8 +421,8 @@ export const localStore: DataStore = {
       fail(errors().subcategoryNameExists);
     }
     const color = randomSubcategoryColor(db, categoryId);
-    const subcategory = { id: db.nextId++, categoryId, name: clean, color };
-    db.subcategories.push(subcategory);
+    const subcategory = { id: newId(), categoryId, name: clean, color };
+    db.subcategories.push(touch({ ...subcategory }));
     write(db);
     return { id: subcategory.id, name: subcategory.name, color };
   },
@@ -427,6 +436,7 @@ export const localStore: DataStore = {
     );
     if (taken) fail(errors().subcategoryNameExists);
     subcategory.name = clean;
+    touch(subcategory);
     write(db);
   },
 
@@ -434,6 +444,7 @@ export const localStore: DataStore = {
     const db = read();
     if (!db.subcategories.some((s) => s.id === id)) fail(errors().subcategoryNotFound);
     if (db.expenses.some((e) => e.subcategoryId === id)) fail(errors().hasExpenses);
+    bury(db, id);
     db.subcategories = db.subcategories.filter((s) => s.id !== id);
     write(db);
   },

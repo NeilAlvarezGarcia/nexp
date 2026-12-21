@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
 import { emailOf, setSession } from "@/lib/auth/session";
-import { eraseLocalData, store } from "@/lib/data";
+import { eraseLocalData, store, subscribeToSyncStatus, syncPending } from "@/lib/data";
 import { useLoad } from "@/lib/use-load";
 import { signOut, useAuth } from "../auth";
 import { Modal, useNotify } from "../dialog";
@@ -209,6 +209,8 @@ export function AccountScreen() {
   const [changing, setChanging] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const notify = useNotify();
+  // Whether this device has changes the account doesn't have yet.
+  const pending = useSyncExternalStore(subscribeToSyncStatus, syncPending, () => false);
 
   // Without sign-in there is no account, only this browser's settings.
   if (auth.status === "off") {
@@ -236,7 +238,9 @@ export function AccountScreen() {
           </span>
         </div>
         <div className="card-foot beside">
-          <span className="hint">{t.account.signOutHint}</span>
+          <span className="hint" role="status">
+            {pending ? t.account.syncPending : t.account.synced}
+          </span>
           <button
             type="button"
             className="btn"

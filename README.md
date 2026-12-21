@@ -32,16 +32,25 @@ npm run dev:web   # http://localhost:3000
 
 ## Where the data lives
 
-In the browser's `localStorage`, on the device you use. It isn't synced between devices, and
-clearing the site's data erases it.
+On the device first, so the app works offline: in the browser's `localStorage`, one document
+per account. Signed in, that document syncs with the account's copy in the database, so every
+device shows the same data.
 
 The screens only talk to the `DataStore` interface in `web/src/lib/data/store.ts`:
 
-- `local-store.ts`: the localStorage implementation in use
-- `index.ts`: the one line that picks the implementation
+- `local-store.ts`: the implementation, on the device's document
+- `local-db.ts`: where the document is kept, and what is waiting to sync
+- `merge.ts`: how two copies of the document become one
+- `sync.ts`: merges the device's copy with the account's and saves the result to both
 
-To move to a database, write a `DataStore` that calls the API and export it from `index.ts`.
-No screen changes.
+A sync runs when the app opens, when it comes back online or to the front, and a moment after
+every change. Each row carries when it last changed and a deleted row leaves its id behind, so
+the later change wins row by row. The API keeps the document whole (`GET` and `PUT /api/data`,
+table `user_data`) with a version that grows on every save: a device saves over the version it
+merged from, and merges again when another device got there first.
+
+Data a device had before its account synced becomes the account's when the account has none.
+When it already has some, the device shows the account's and what it had is set aside.
 
 ## Signing in
 
@@ -78,9 +87,9 @@ npm --prefix api run db:generate # after changing api/src/db/schema.ts
 The tables have row level security on and no policies, so Supabase's own Data API can't
 reach them: only this API does.
 
-Sign-in goes through the API, but the data doesn't yet: the web app still keeps it in the
-browser. The API has no category budgets or colors, expense dates, expense editing or month
-deleting, which are needed before the web app's store can move to it.
+The web app doesn't use the period, category and expense routes: it syncs its whole document
+through `/api/data` (see "Where the data lives"). Those routes have no category budgets or
+colors, expense dates, expense editing or month deleting.
 
 ## Deploying
 

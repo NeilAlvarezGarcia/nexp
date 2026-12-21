@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -88,3 +89,14 @@ export const expenses = pgTable.withRLS(
     index('expenses_subcategory_id_idx').on(t.subcategoryId),
   ],
 );
+
+// What the web app keeps on a device, saved whole so that a user's devices
+// can sync. The app works offline: it merges this with its own copy and sends
+// the result back. `version` grows with every save, and a save names the
+// version it was merged from, so two devices can't overwrite each other.
+export const userData = pgTable.withRLS('user_data', {
+  userId: uuid('user_id').primaryKey(),
+  data: jsonb().notNull(),
+  version: integer().notNull().default(1),
+  updatedAt: moment('updated_at').notNull().defaultNow(),
+});

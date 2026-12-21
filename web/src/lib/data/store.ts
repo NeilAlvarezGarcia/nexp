@@ -12,8 +12,8 @@ import type {
 
 /**
  * Everything the screens need from storage. Screens only ever talk to this
- * interface, so where the data lives (localStorage today, a database behind
- * the API later) is one implementation chosen in `./index.ts`.
+ * interface, so where the data lives is one implementation chosen in
+ * `./index.ts`.
  *
  * Every method is async, and rejects with a `StoreError` whose message can be
  * shown to the user when a rule is broken.
