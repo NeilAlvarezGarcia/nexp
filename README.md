@@ -107,8 +107,17 @@ Environment variables are the project's, shared by both services:
 
 ## PWA
 
-The service worker is only registered in production builds (`npm run build`, then
-`npm run start:web`). On a phone the site must be served over HTTPS.
+The service worker (`web/public/sw.js`) is only registered in production builds
+(`npm run build`, then `npm run start:web`). On a phone the site must be served over HTTPS.
+
+It keeps the app's pages and the files they load on the device, so the app opens and works
+with no network: each time the app opens online it saves them again, and a page asks the
+network first and falls back to its saved copy. The API is never cached; the data is the
+app's own copy, synced as described above.
+
+A period's page and a category's keep their ids in the URL's fragment (`/period#12`,
+`/period/category#12-5`), so each is one page whatever the ids, and opens offline for a
+month created a minute ago. Bump `VERSION` in `sw.js` after changing its caching rules.
 
 - `web/src/app/manifest.ts`: the web app manifest
 - `web/public/sw.js`: the service worker (bump `VERSION` when its caching rules change)

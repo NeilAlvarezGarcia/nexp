@@ -12,6 +12,12 @@ export function ServiceWorkerRegister() {
     navigator.serviceWorker
       .register("/sw.js", { scope: "/", updateViaCache: "none" })
       .catch((error) => console.error("Service worker registration failed", error));
+
+    // Each time the app opens online, the pages and code it needs to open
+    // offline are saved again: a new release replaces the old one's.
+    void navigator.serviceWorker.ready.then((registration) => {
+      if (navigator.onLine) registration.active?.postMessage("warm");
+    });
   }, []);
 
   return null;

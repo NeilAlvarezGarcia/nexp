@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { useState } from "react";
 import { budgetStatus, PILL_CLASS } from "@/lib/budget";
 import { store } from "@/lib/data";
+import { useHashIds, periodHref } from "@/lib/use-hash-ids";
 import { useLoad } from "@/lib/use-load";
 import { ExpenseDialog } from "../expense-dialog";
 import { ExpenseList } from "../expense-list";
@@ -12,11 +12,15 @@ import { useT } from "../i18n";
 import { PlusIcon } from "../icons";
 import { ColorDot, ErrorNote, Loading, Screen, SplitMeter } from "../ui";
 
-/** One category in a month: what was spent in its subcategories, and its expenses. */
 export function CategoryScreen() {
-  const params = useParams<{ periodId: string; categoryId: string }>();
-  const periodId = Number(params.periodId);
-  const categoryId = Number(params.categoryId);
+  const ids = useHashIds();
+  if (!ids) return <Loading />;
+  // A page kept from another category starts over for this one.
+  return <CategoryView key={ids.join("-")} periodId={ids[0]} categoryId={ids[1]} />;
+}
+
+/** One category in a month: what was spent in its subcategories, and its expenses. */
+function CategoryView({ periodId, categoryId }: { periodId: number; categoryId: number }) {
   const { data, error, reload } = useLoad(`category:${periodId}:${categoryId}`, () =>
     store.categoryDetail(periodId, categoryId),
   );
@@ -25,7 +29,7 @@ export function CategoryScreen() {
   const [listVersion, setListVersion] = useState(0);
   const t = useT();
   const back = {
-    href: `/periods/${periodId}`,
+    href: periodHref(periodId),
     label: data ? t.periodName(data.period.name) : t.period.month,
   };
 

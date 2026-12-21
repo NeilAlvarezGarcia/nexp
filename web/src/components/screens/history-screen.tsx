@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { store, type CategorySpent, type Period, type SubcategorySpent } from "@/lib/data";
+import { periodHref } from "@/lib/use-hash-ids";
 import { useLoad } from "@/lib/use-load";
 import { Modal } from "../dialog";
 import { useT } from "../i18n";
@@ -254,7 +255,7 @@ export function HistoryScreen() {
               const left = period.budget - period.spent;
               return (
                 <li key={period.id}>
-                  <Link href={`/periods/${period.id}`} className="row row-link">
+                  <Link href={periodHref(period.id)} className="row row-link">
                     <span className="grow">
                       <span className="title">{t.periodMonth(period.name)}</span>
                       {/* On its own line: after the amounts, a phone cuts it off. */}

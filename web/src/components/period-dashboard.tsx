@@ -7,6 +7,7 @@ import { store, type CategorySpent, type Period } from "@/lib/data";
 import { toDay } from "@/lib/format";
 import { canClose, closableFrom, nextPeriodName } from "@/lib/periods";
 import { budgetStatus, PILL_CLASS } from "@/lib/budget";
+import { categoryHref } from "@/lib/use-hash-ids";
 import { useLoad } from "@/lib/use-load";
 import { Modal, useConfirm } from "./dialog";
 import { ExpenseDialog } from "./expense-dialog";
@@ -122,7 +123,6 @@ export function PeriodDashboard({
   const { period, categories } = data;
   const open = period.status === "open";
   const remaining = period.budget - period.spent;
-  const base = `/periods/${period.id}`;
   const name = t.periodName(period.name);
   // A month is closed once it is over, or on its last day.
   const closable = canClose(period.name, today);
@@ -259,7 +259,7 @@ export function PeriodDashboard({
           <ul>
             {categories.map((category) => (
               <li key={category.id}>
-                <Link href={`${base}/categories/${category.id}`} className="row row-link">
+                <Link href={categoryHref(period.id, category.id)} className="row row-link">
                   <CategoryRow category={category} />
                   <span className="chev">
                     <ChevronIcon size={18} />

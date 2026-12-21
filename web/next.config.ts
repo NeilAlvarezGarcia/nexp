@@ -11,6 +11,17 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Where a period's page and a category's used to be.
+  async redirects() {
+    return [
+      {
+        source: "/periods/:periodId/categories/:categoryId",
+        destination: "/period/category#:periodId-:categoryId",
+        permanent: true,
+      },
+      { source: "/periods/:periodId", destination: "/period#:periodId", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {
