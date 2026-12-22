@@ -35,6 +35,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
 }
 
 export const viewport: Viewport = {
+  // Known before the stylesheet is: the page is never drawn in the wrong scheme.
+  colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fbfbfc" },
     { media: "(prefers-color-scheme: dark)", color: "#37102b" },

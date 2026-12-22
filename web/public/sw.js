@@ -1,8 +1,11 @@
 // Nexp service worker: what lets the app open and work with no network.
 // - The app's pages and the files they load are kept on the device, both as
 //   they are visited and ahead of time (see `warm`).
-// - Pages and the data Next fetches for them: network first, so a new release
-//   shows up at once, and the saved copy when the network doesn't answer.
+// - Pages: the saved copy at once, so the app doesn't open on a blank screen
+//   while the network answers, and the network's copy saved behind it: a new
+//   release shows up the next time the app opens.
+// - The data Next fetches to move between pages: network first, and the saved
+//   copy when the network doesn't answer.
 // - Build assets and icons: saved copy first (their URLs change when they do).
 // - The API is never cached: the app keeps its own data and syncs it.
 // Bump VERSION to drop old caches after changing this file's caching rules.
@@ -22,7 +25,7 @@ const PAGES = [
   "/sign-up",
   "/reset-password",
 ];
-// How long a page waits for the network before the saved copy is shown.
+// How long a request waits for the network before its saved copy is used.
 const PATIENCE = 4000;
 
 self.addEventListener("install", (event) => {
@@ -127,6 +130,21 @@ async function networkFirst(request, key = request) {
   }
 }
 
+/** The saved page at once, refreshed behind it for next time; the network's when none is saved. */
+async function savedFirst(event, key) {
+  const cache = await caches.open(CACHE);
+  const saved = await cache.match(key);
+  if (!saved) return networkFirst(event.request, key);
+  event.waitUntil(
+    fetch(event.request)
+      .then((response) => {
+        if (response.ok && !response.redirected) return cache.put(key, response);
+      })
+      .catch(() => {}),
+  );
+  return saved;
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -152,7 +170,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     // A page is the same whatever its query says: one copy per path.
     event.respondWith(
-      networkFirst(request, url.pathname).catch(async () => {
+      savedFirst(event, url.pathname).catch(async () => {
         // Never opened on this device: start from Home, which always is.
         if (url.pathname !== "/" && (await caches.match("/"))) {
           return Response.redirect("/", 302);
