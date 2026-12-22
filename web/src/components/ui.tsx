@@ -79,8 +79,8 @@ export function ColorDot({ color }: { color: CategoryColor }) {
 export function Loading() {
   const t = useT();
   return (
-    <main className="content">
-      <p className="muted">{t.loading}</p>
+    <main className="content loading" role="status" aria-label={t.loading}>
+      <span className="spinner" aria-hidden="true" />
     </main>
   );
 }
