@@ -30,7 +30,8 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
     },
     // iOS only shows the startup screen (see `StartupImages`) when it finds this tag, and Next
     // writes `mobile-web-app-capable` in its place.
-    other: { "apple-mobile-web-app-capable": "yes" },
+    // `text-scale` has Chrome on Android size the page from the device's text size setting.
+    other: { "apple-mobile-web-app-capable": "yes", "text-scale": "scale" },
   };
 }
 

@@ -1,9 +1,12 @@
 // 20px stroke icons. Decorative: the text next to them carries the meaning.
+// They grow with the device's text size: `--u` is in globals.css.
 function Icon({ size = 20, children }: { size?: number; children: React.ReactNode }) {
+  const scaled = `calc(${size} * var(--u))`;
   return (
     <svg
       width={size}
       height={size}
+      style={{ width: scaled, height: scaled, flex: "none" }}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
