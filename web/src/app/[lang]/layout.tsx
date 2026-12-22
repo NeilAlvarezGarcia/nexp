@@ -7,6 +7,7 @@ import { I18nProvider } from "@/components/i18n";
 import { BottomNav, TopNav } from "@/components/nav";
 import { ServiceWorkerRegister } from "@/components/service-worker-register";
 import { isLocale, LOCALES, translations } from "@/lib/i18n";
+import { startupImages } from "@/lib/splash";
 import "../globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -26,6 +27,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
       capable: true,
       title: "Nexp",
       statusBarStyle: "default",
+      startupImage: startupImages,
     },
   };
 }
