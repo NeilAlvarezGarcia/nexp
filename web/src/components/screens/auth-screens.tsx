@@ -7,6 +7,7 @@ import { setSession, type Session } from "@/lib/auth/session";
 import type { Translations } from "@/lib/i18n";
 import { useAuth, useLinkRefused } from "../auth";
 import { useT } from "../i18n";
+import { EyeIcon, EyeOffIcon } from "../icons";
 import { ErrorNote, Loading, Screen } from "../ui";
 
 /** The API answers in English: the errors people actually hit are translated by their code. */
@@ -114,19 +115,34 @@ export function PasswordField({
   label?: string;
 }) {
   const t = useT();
+  const [visible, setVisible] = useState(false);
   return (
     <div className="field">
       <label htmlFor={id}>{label ?? t.auth.password}</label>
-      <input
-        id={id}
-        className="input"
-        type="password"
-        autoComplete={isNew ? "new-password" : "current-password"}
-        minLength={isNew ? PASSWORD_MIN : undefined}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required
-      />
+      <div className="password-input">
+        <input
+          id={id}
+          className="input"
+          type={visible ? "text" : "password"}
+          autoComplete={isNew ? "new-password" : "current-password"}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          minLength={isNew ? PASSWORD_MIN : undefined}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          required
+        />
+        <button
+          type="button"
+          className="btn ghost icon-only"
+          aria-label={visible ? t.auth.hidePassword : t.auth.showPassword}
+          aria-pressed={visible}
+          onClick={() => setVisible((shown) => !shown)}
+        >
+          {visible ? <EyeOffIcon /> : <EyeIcon />}
+        </button>
+      </div>
       {isNew && <span className="hint">{t.auth.passwordHint(PASSWORD_MIN)}</span>}
     </div>
   );

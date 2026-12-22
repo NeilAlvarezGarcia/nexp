@@ -670,6 +670,22 @@ body {
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
 }
+/* A password with the eye that shows or hides it, inside the field's right end. */
+.password-input {
+  position: relative;
+}
+.password-input .input {
+  padding-right: 46px;
+}
+.password-input .btn {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+/* Edge draws an eye of its own. */
+.password-input .input::-ms-reveal {
+  display: none;
+}
 /* iOS sizes a date field to its own contents, wider than a narrow pop-up. */
 input[type="date"].input {
   min-width: 0;

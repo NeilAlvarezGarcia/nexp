@@ -168,6 +168,8 @@ export const es: Messages = {
     signOut: "Cerrar sesión",
     email: "Correo electrónico",
     password: "Contraseña",
+    showPassword: "Mostrar contraseña",
+    hidePassword: "Ocultar contraseña",
     passwordHint: (min) => `Mínimo ${min} caracteres.`,
     forgotPassword: "¿Olvidaste tu contraseña?",
     createAccount: "Crear una cuenta",

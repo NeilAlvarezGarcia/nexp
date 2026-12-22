@@ -166,6 +166,8 @@ export const en = {
     signOut: "Sign out",
     email: "Email",
     password: "Password",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     passwordHint: (min: number) => `At least ${min} characters.`,
     forgotPassword: "Forgot your password?",
     createAccount: "Create an account",
