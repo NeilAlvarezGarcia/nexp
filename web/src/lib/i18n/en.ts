@@ -8,13 +8,15 @@ export const en = {
   save: "Save",
   delete: "Delete",
   add: "Add",
+  edit: "Edit",
+  rename: "Rename",
   done: "Done",
   gotIt: "Got it",
   somethingWrong: "Something went wrong.",
   cantUndo: "This can't be undone.",
   editItem: (name: string) => `Edit ${name}`,
-  deleteItem: (name: string) => `Delete ${name}`,
   renameItem: (name: string) => `Rename ${name}`,
+  actionsFor: (name: string) => `Actions for ${name}`,
   deleteItemQuestion: (name: string) => `Delete ${name}?`,
 
   nav: { main: "Main", home: "Home", history: "History", categories: "Categories", account: "Account" },
@@ -115,7 +117,7 @@ export const en = {
     budgetOf: (amount: string) => `${amount} budget per month`,
     subcategoriesGo: (count: number) =>
       `Its ${count} ${count === 1 ? "subcategory goes" : "subcategories go"} with it.`,
-    renameSubcategory: "Rename subcategory",
+    addSubcategory: "Add subcategory",
     newSubcategoryIn: (category: string) => `New subcategory in ${category}`,
   },
 

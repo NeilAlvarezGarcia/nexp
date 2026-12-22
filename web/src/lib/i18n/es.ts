@@ -7,13 +7,15 @@ export const es: Messages = {
   save: "Guardar",
   delete: "Eliminar",
   add: "Agregar",
+  edit: "Editar",
+  rename: "Renombrar",
   done: "Listo",
   gotIt: "Entendido",
   somethingWrong: "Algo salió mal.",
   cantUndo: "Esto no se puede deshacer.",
   editItem: (name) => `Editar ${name}`,
-  deleteItem: (name) => `Eliminar ${name}`,
   renameItem: (name) => `Renombrar ${name}`,
+  actionsFor: (name) => `Acciones de ${name}`,
   deleteItemQuestion: (name) => `¿Eliminar ${name}?`,
 
   nav: { main: "Principal", home: "Inicio", history: "Historial", categories: "Categorías", account: "Cuenta" },
@@ -116,7 +118,7 @@ export const es: Messages = {
       count === 1
         ? "Su subcategoría se elimina con ella."
         : `Sus ${count} subcategorías se eliminan con ella.`,
-    renameSubcategory: "Renombrar subcategoría",
+    addSubcategory: "Agregar subcategoría",
     newSubcategoryIn: (category) => `Nueva subcategoría en ${category}`,
   },
 

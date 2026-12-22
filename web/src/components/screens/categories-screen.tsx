@@ -4,105 +4,65 @@ import { useState } from "react";
 import { CATEGORY_COLORS, store, type Category } from "@/lib/data";
 import { useLoad } from "@/lib/use-load";
 import { CategoryDialog } from "../category-dialog";
-import { useConfirm } from "../dialog";
+import { Modal, useConfirm } from "../dialog";
 import { useT } from "../i18n";
 import { PencilIcon, PlusIcon, TrashIcon } from "../icons";
+import { ActionsMenu } from "../menu";
 import { ErrorNote, Loading, Screen, useAction } from "../ui";
 
-/** A one-field form used to add and to rename subcategories. */
-function NameForm({
-  label,
-  initial = "",
-  submitLabel,
-  onSubmit,
+type Subcategory = Category["subcategories"][number];
+
+/** Mounted each time the pop-up opens, so it always starts from the subcategory. */
+function SubcategoryForm({
+  category,
+  subcategory,
+  onSaved,
   onCancel,
 }: {
-  label: string;
-  initial?: string;
-  submitLabel: string;
-  /** Resolves to whether it was saved. The field clears after a save. */
-  onSubmit: (name: string) => Promise<boolean>;
-  onCancel?: () => void;
+  category: Category;
+  subcategory: Subcategory | null;
+  onSaved: () => void;
+  onCancel: () => void;
 }) {
-  const [name, setName] = useState(initial);
+  const [name, setName] = useState(subcategory?.name ?? "");
+  const { run, error, busy } = useAction();
   const t = useT();
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    const saved = await run(async () => {
+      if (!subcategory) await store.createSubcategory(category.id, name);
+      else if (name.trim() !== subcategory.name) {
+        await store.renameSubcategory(subcategory.id, name);
+      }
+    });
+    if (saved) onSaved();
+  }
+
   return (
-    <form
-      className="inline-form"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (await onSubmit(name)) setName("");
-      }}
-    >
-      <input
-        className="input sm"
-        aria-label={label}
-        placeholder={label}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        maxLength={60}
-        autoFocus={onCancel !== undefined}
-        required
-      />
-      <button className="btn sm">{submitLabel}</button>
-      {onCancel && (
-        <button type="button" className="btn ghost sm" onClick={onCancel}>
+    <form className="form" onSubmit={submit}>
+      <div className="field">
+        <label htmlFor="subcategory-name">{t.categories.name}</label>
+        <input
+          id="subcategory-name"
+          className="input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={60}
+          autoFocus
+          required
+        />
+      </div>
+      <ErrorNote message={error} />
+      <div className="modal-foot">
+        <button type="button" className="btn ghost" onClick={onCancel}>
           {t.cancel}
         </button>
-      )}
+        <button className="btn primary" disabled={busy}>
+          {subcategory ? t.save : t.add}
+        </button>
+      </div>
     </form>
-  );
-}
-
-/** A subcategory: its name, with rename and delete. */
-function SubcategoryRow({
-  name,
-  onRename,
-  onDelete,
-}: {
-  name: string;
-  onRename: (name: string) => Promise<boolean>;
-  onDelete: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const t = useT();
-  if (editing) {
-    return (
-      <NameForm
-        label={t.categories.renameSubcategory}
-        initial={name}
-        submitLabel={t.save}
-        onCancel={() => setEditing(false)}
-        onSubmit={async (next) => {
-          const saved = await onRename(next);
-          if (saved) setEditing(false);
-          return saved;
-        }}
-      />
-    );
-  }
-  return (
-    <>
-      <span className="grow title" style={{ fontWeight: 500 }}>
-        {name}
-      </span>
-      <button
-        type="button"
-        className="btn ghost sm icon-only"
-        aria-label={t.renameItem(name)}
-        onClick={() => setEditing(true)}
-      >
-        <PencilIcon size={20} />
-      </button>
-      <button
-        type="button"
-        className="btn ghost sm icon-only"
-        aria-label={t.deleteItem(name)}
-        onClick={onDelete}
-      >
-        <TrashIcon size={20} />
-      </button>
-    </>
   );
 }
 
@@ -110,6 +70,11 @@ export function CategoriesScreen() {
   const { data: categories, error, reload } = useLoad("categories", () => store.listCategories());
   // The category pop-up: closed, creating one, or editing this one.
   const [dialog, setDialog] = useState<{ category: Category | null } | null>(null);
+  // The subcategory pop-up: closed, adding one to the category, or renaming this one.
+  const [subDialog, setSubDialog] = useState<{
+    category: Category;
+    subcategory: Subcategory | null;
+  } | null>(null);
   const action = useAction();
   const confirm = useConfirm();
   const t = useT();
@@ -140,7 +105,7 @@ export function CategoriesScreen() {
     if (confirmed) await change(() => store.deleteCategory(category.id));
   }
 
-  async function removeSubcategory(subcategory: { id: number; name: string }) {
+  async function removeSubcategory(subcategory: Subcategory) {
     const confirmed = await confirm({
       title: t.deleteItemQuestion(subcategory.name),
       confirmLabel: t.delete,
@@ -182,41 +147,53 @@ export function CategoriesScreen() {
                   : t.categories.budgetOf(t.money(category.budget))}
               </p>
             </span>
-            <button
-              type="button"
-              className="btn ghost sm icon-only"
-              aria-label={t.editItem(category.name)}
-              onClick={() => setDialog({ category })}
-            >
-              <PencilIcon size={20} />
-            </button>
-            <button
-              type="button"
-              className="btn ghost sm icon-only"
-              aria-label={t.deleteItem(category.name)}
-              onClick={() => removeCategory(category)}
-            >
-              <TrashIcon size={20} />
-            </button>
+            <ActionsMenu
+              label={t.actionsFor(category.name)}
+              actions={[
+                {
+                  label: t.categories.addSubcategory,
+                  icon: <PlusIcon size={18} />,
+                  onSelect: () => setSubDialog({ category, subcategory: null }),
+                },
+                {
+                  label: t.edit,
+                  icon: <PencilIcon size={18} />,
+                  onSelect: () => setDialog({ category }),
+                },
+                {
+                  label: t.delete,
+                  icon: <TrashIcon size={18} />,
+                  danger: true,
+                  onSelect: () => removeCategory(category),
+                },
+              ]}
+            />
           </div>
           <ul>
             {category.subcategories.map((subcategory) => (
               <li key={subcategory.id} className="row" style={{ minHeight: 52 }}>
-                <SubcategoryRow
-                  name={subcategory.name}
-                  onRename={(name) => change(() => store.renameSubcategory(subcategory.id, name))}
-                  onDelete={() => removeSubcategory(subcategory)}
+                <span className="grow title" style={{ fontWeight: 500 }}>
+                  {subcategory.name}
+                </span>
+                <ActionsMenu
+                  label={t.actionsFor(subcategory.name)}
+                  actions={[
+                    {
+                      label: t.rename,
+                      icon: <PencilIcon size={18} />,
+                      onSelect: () => setSubDialog({ category, subcategory }),
+                    },
+                    {
+                      label: t.delete,
+                      icon: <TrashIcon size={18} />,
+                      danger: true,
+                      onSelect: () => removeSubcategory(subcategory),
+                    },
+                  ]}
                 />
               </li>
             ))}
           </ul>
-          <div className="card-foot">
-            <NameForm
-              label={t.categories.newSubcategoryIn(category.name)}
-              submitLabel={t.add}
-              onSubmit={(name) => change(() => store.createSubcategory(category.id, name))}
-            />
-          </div>
         </section>
       ))}
 
@@ -230,6 +207,28 @@ export function CategoriesScreen() {
           reload();
         }}
       />
+
+      <Modal
+        open={subDialog !== null}
+        title={
+          subDialog?.subcategory
+            ? t.renameItem(subDialog.subcategory.name)
+            : t.categories.newSubcategoryIn(subDialog?.category.name ?? "")
+        }
+        onClose={() => setSubDialog(null)}
+      >
+        {subDialog && (
+          <SubcategoryForm
+            category={subDialog.category}
+            subcategory={subDialog.subcategory}
+            onCancel={() => setSubDialog(null)}
+            onSaved={() => {
+              setSubDialog(null);
+              reload();
+            }}
+          />
+        )}
+      </Modal>
     </Screen>
   );
 }

@@ -79,3 +79,10 @@ export const EyeOffIcon = (p: Props) => (
     <path d="M10 10a3 3 0 0 0 4.1 4.1M4 4l16 16" />
   </Icon>
 );
+export const MoreIcon = (p: Props) => (
+  <Icon {...p}>
+    <circle cx="12" cy="5.5" r="1" fill="currentColor" />
+    <circle cx="12" cy="12" r="1" fill="currentColor" />
+    <circle cx="12" cy="18.5" r="1" fill="currentColor" />
+  </Icon>
+);

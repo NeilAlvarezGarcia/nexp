@@ -6,6 +6,7 @@ import { errorMessage, parseMoney } from "@/lib/format";
 import { CATEGORY_COLORS, type CategoryColor, type Expense } from "@/lib/data";
 import { useT } from "./i18n";
 import { BackIcon, PencilIcon, TrashIcon } from "./icons";
+import { ActionsMenu, type MenuAction } from "./menu";
 
 export function Screen({
   title,
@@ -151,6 +152,16 @@ export function ExpenseRow({
   onDelete?: () => void;
 }) {
   const t = useT();
+  const actions: MenuAction[] = [];
+  if (onEdit) actions.push({ label: t.edit, icon: <PencilIcon size={18} />, onSelect: onEdit });
+  if (onDelete) {
+    actions.push({
+      label: t.delete,
+      icon: <TrashIcon size={18} />,
+      danger: true,
+      onSelect: onDelete,
+    });
+  }
   return (
     <li className="row">
       <span className="grow">
@@ -160,25 +171,8 @@ export function ExpenseRow({
         </span>
       </span>
       <span className="amount">{t.money(expense.amount)}</span>
-      {onEdit && (
-        <button
-          type="button"
-          className="btn ghost sm icon-only"
-          aria-label={t.editItem(expense.title)}
-          onClick={onEdit}
-        >
-          <PencilIcon size={20} />
-        </button>
-      )}
-      {onDelete && (
-        <button
-          type="button"
-          className="btn ghost sm icon-only"
-          aria-label={t.deleteItem(expense.title)}
-          onClick={onDelete}
-        >
-          <TrashIcon size={20} />
-        </button>
+      {actions.length > 0 && (
+        <ActionsMenu label={t.actionsFor(expense.title)} actions={actions} />
       )}
     </li>
   );
