@@ -209,6 +209,13 @@ export const en = {
     cardTitle: "Install the app",
     hint: "Open Nexp from your home screen, even offline.",
     howTitle: "Install Nexp",
+    shareSteps: [
+      "Tap Install app below: the share menu opens.",
+      "Scroll down and choose Add to Home Screen.",
+      "Tap Add.",
+    ],
+    shareFallback:
+      "If Add to Home Screen isn't in that menu, tap the Share button in your browser's toolbar and choose it there.",
     iosSteps: [
       "Tap the Share button in your browser's toolbar.",
       "Choose Add to Home Screen.",

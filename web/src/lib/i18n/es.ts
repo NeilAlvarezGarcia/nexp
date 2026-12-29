@@ -212,6 +212,13 @@ export const es: Messages = {
     cardTitle: "Instalar la app",
     hint: "Abre Nexp desde tu pantalla de inicio, incluso sin conexión.",
     howTitle: "Instalar Nexp",
+    shareSteps: [
+      "Toca Instalar app aquí abajo: se abre el menú de compartir.",
+      "Desplázate y elige Agregar a inicio.",
+      "Toca Agregar.",
+    ],
+    shareFallback:
+      "Si Agregar a inicio no aparece en ese menú, toca el botón Compartir en la barra de tu navegador y elígelo ahí.",
     iosSteps: [
       "Toca el botón Compartir en la barra de tu navegador.",
       "Elige Agregar a inicio.",

@@ -21,7 +21,9 @@ export function useInstall(): InstallState | null {
 
 /**
  * Installs the app: with the browser's own prompt where it has one, and with
- * the steps to do it by hand where it doesn't (Safari, Firefox).
+ * the steps to do it by hand where it doesn't (Safari, Firefox). On iOS the
+ * steps come with a button that opens the share menu, the nearest a page can
+ * get to Add to Home Screen there.
  */
 function InstallButton({ className }: { className: string }) {
   const t = useT();
@@ -40,7 +42,18 @@ function InstallButton({ className }: { className: string }) {
     }
   }
 
-  const steps = install?.how === "ios" ? t.install.iosSteps : t.install.manualSteps;
+  // Only read once the pop-up is open, in the browser.
+  const sharing = explaining && install?.how === "ios" && typeof navigator.share === "function";
+  const steps = sharing
+    ? t.install.shareSteps
+    : install?.how === "ios"
+      ? t.install.iosSteps
+      : t.install.manualSteps;
+
+  function share() {
+    // Closing the menu without choosing rejects: nothing to say about it.
+    navigator.share({ title: "Nexp", url: location.origin }).catch(() => {});
+  }
   return (
     <>
       <button type="button" className={className} disabled={busy} onClick={() => void start()}>
@@ -52,9 +65,21 @@ function InstallButton({ className }: { className: string }) {
         title={t.install.howTitle}
         onClose={() => setExplaining(false)}
         footer={
-          <button type="button" className="btn primary" onClick={() => setExplaining(false)}>
-            {t.gotIt}
-          </button>
+          sharing ? (
+            <>
+              <button type="button" className="btn ghost" onClick={() => setExplaining(false)}>
+                {t.done}
+              </button>
+              <button type="button" className="btn primary" onClick={share}>
+                <DownloadIcon size={18} />
+                {t.install.install}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn primary" onClick={() => setExplaining(false)}>
+              {t.gotIt}
+            </button>
+          )
         }
       >
         <ol className="steps">
@@ -62,6 +87,7 @@ function InstallButton({ className }: { className: string }) {
             <li key={step}>{step}</li>
           ))}
         </ol>
+        {sharing && <p className="steps-note">{t.install.shareFallback}</p>}
       </Modal>
     </>
   );
