@@ -12,10 +12,19 @@ const TABS = [
   { href: "/history", label: "history", icon: CalendarIcon },
   { href: "/categories", label: "categories", icon: TagIcon },
 ] as const;
+/** A tab in the phone's bottom bar only: wider screens have it as a button in the top bar. */
+const ACCOUNT_TAB = { href: "/account", label: "account", icon: UserIcon } as const;
 
-function Tabs({ pathname }: { pathname: string | null }) {
+type TabsProps = {
+  pathname: string | null;
+  /** With the account as the last tab. */
+  account?: boolean;
+};
+
+function Tabs({ pathname, account = false }: TabsProps) {
   const t = useT();
-  return TABS.map(({ href, label, icon: TabIcon }) => {
+  const tabs = account ? [...TABS, ACCOUNT_TAB] : TABS;
+  return tabs.map(({ href, label, icon: TabIcon }) => {
     const active =
       pathname !== null && (href === "/" ? pathname === "/" : pathname.startsWith(href));
     return (
@@ -29,22 +38,25 @@ function Tabs({ pathname }: { pathname: string | null }) {
 
 // The pathname of a dynamic route isn't known while prerendering, so the
 // active tab is filled in behind a Suspense boundary.
-function ActiveTabs() {
-  return <Tabs pathname={usePath()} />;
+function ActiveTabs({ account }: { account?: boolean }) {
+  return <Tabs pathname={usePath()} account={account} />;
 }
 
 // Signed out, there is nowhere to go but the sign-in pages.
-function NavTabs() {
+function NavTabs({ account }: { account?: boolean }) {
   const { status } = useAuth();
   if (status !== "signedIn" && status !== "off") return null;
   return (
-    <Suspense fallback={<Tabs pathname={null} />}>
-      <ActiveTabs />
+    <Suspense fallback={<Tabs pathname={null} account={account} />}>
+      <ActiveTabs account={account} />
     </Suspense>
   );
 }
 
-/** The way to the account page: who is signed in, password, sign out. */
+/**
+ * The way to the account page: who is signed in, password, sign out. On a
+ * phone it is a tab of the bottom bar instead, and this button is hidden.
+ */
 function ProfileLink({ pathname }: { pathname: string | null }) {
   const t = useT();
   return (
@@ -93,7 +105,7 @@ export function BottomNav() {
   if (status !== "signedIn" && status !== "off") return null;
   return (
     <nav className="bottom-nav" aria-label={t.nav.main}>
-      <NavTabs />
+      <NavTabs account />
     </nav>
   );
 }

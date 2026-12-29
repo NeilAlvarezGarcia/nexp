@@ -1036,9 +1036,9 @@ input[type="date"].input::-webkit-date-and-time-value {
   .tabs-nav {
     display: none;
   }
-  /* The tabs moved to the bottom: the profile sits alone on the right. */
-  .profile {
-    margin-left: auto;
+  /* The tabs moved to the bottom, and the profile with them, as the last tab. */
+  .topnav .profile {
+    display: none;
   }
   .bottom-nav {
     position: fixed;
@@ -1047,7 +1047,7 @@ input[type="date"].input::-webkit-date-and-time-value {
     right: 12px;
     bottom: calc(10px + env(safe-area-inset-bottom));
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 4px;
     border-radius: 26px;
     background: var(--glass);
