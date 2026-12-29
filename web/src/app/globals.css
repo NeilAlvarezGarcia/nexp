@@ -881,6 +881,24 @@ input[type="date"].input::-webkit-date-and-time-value {
   justify-content: center;
   text-align: center;
 }
+/* The offer to install: the app's icon over its two buttons. */
+.install-card {
+  align-items: center;
+}
+.install-card img {
+  border-radius: 16px;
+  margin-bottom: 8px;
+}
+.install-card .btn.ghost {
+  margin-top: -8px;
+}
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 20px;
+  list-style: decimal;
+}
 .auth-links {
   display: flex;
   flex-wrap: wrap;

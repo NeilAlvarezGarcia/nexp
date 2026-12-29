@@ -203,6 +203,27 @@ export const es: Messages = {
     },
   },
 
+  install: {
+    title: "Instala la app de Nexp",
+    subtitle:
+      "Instálala en este dispositivo: se abre desde tu pantalla de inicio y funciona sin conexión.",
+    install: "Instalar app",
+    continueWeb: "Continuar en el navegador",
+    cardTitle: "Instalar la app",
+    hint: "Abre Nexp desde tu pantalla de inicio, incluso sin conexión.",
+    howTitle: "Instalar Nexp",
+    iosSteps: [
+      "Toca el botón Compartir en la barra de tu navegador.",
+      "Elige Agregar a inicio.",
+      "Toca Agregar.",
+    ],
+    manualSteps: [
+      "Abre el menú de tu navegador.",
+      "Elige Instalar app, Agregar a pantalla de inicio o Agregar al Dock.",
+      "Si no aparece, abre esta página en Chrome, Edge o Safari.",
+    ],
+  },
+
   account: {
     budget: "Presupuesto mensual",
     budgetFixed: "Fijo",

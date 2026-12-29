@@ -201,6 +201,26 @@ export const en = {
     },
   },
 
+  install: {
+    title: "Get the Nexp app",
+    subtitle: "Install it on this device: it opens from your home screen and works offline.",
+    install: "Install app",
+    continueWeb: "Continue in the browser",
+    cardTitle: "Install the app",
+    hint: "Open Nexp from your home screen, even offline.",
+    howTitle: "Install Nexp",
+    iosSteps: [
+      "Tap the Share button in your browser's toolbar.",
+      "Choose Add to Home Screen.",
+      "Tap Add.",
+    ],
+    manualSteps: [
+      "Open your browser's menu.",
+      "Choose Install app, Add to Home Screen or Add to Dock.",
+      "If it isn't there, open this page in Chrome, Edge or Safari.",
+    ],
+  },
+
   account: {
     budget: "Monthly budget",
     budgetFixed: "Fixed",

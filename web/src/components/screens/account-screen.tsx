@@ -8,6 +8,7 @@ import { useLoad } from "@/lib/use-load";
 import { signOut, useAuth } from "../auth";
 import { Modal, useNotify } from "../dialog";
 import { useT } from "../i18n";
+import { InstallCard } from "../install";
 import { ErrorNote, Loading, MoneyInput, Screen, useAction } from "../ui";
 import { PasswordField, useAuthAction } from "./auth-screens";
 
@@ -217,6 +218,7 @@ export function AccountScreen() {
     return (
       <Screen title={t.nav.account}>
         <BudgetCard />
+        <InstallCard />
       </Screen>
     );
   }
@@ -256,6 +258,7 @@ export function AccountScreen() {
       </section>
 
       <BudgetCard />
+      <InstallCard />
 
       <section className="card" aria-labelledby="account-password">
         <div className="card-head">

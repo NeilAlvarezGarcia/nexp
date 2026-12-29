@@ -13,6 +13,7 @@ import {
 } from "@/lib/auth/session";
 import { startSync, syncNow } from "@/lib/data";
 import { usePath } from "./i18n";
+import { InstallScreen, useInstall } from "./install";
 import { Loading } from "./ui";
 
 type Auth =
@@ -109,12 +110,27 @@ function Gate({ children }: { children: React.ReactNode }) {
     if (redirect) router.replace(redirect);
   }, [redirect, router]);
 
-  const waiting = redirect !== null || (auth.status === "loading" && !open);
+  // In the browser, a signed-out visitor is first offered the installed app.
+  // Not on top of what an email link came to say. Signed in, the offer is on
+  // the account page.
+  const install = useInstall();
+  const emailLink = linkRefused || within(EITHER, pathname);
+  const promote =
+    auth.status === "signedOut" &&
+    install !== null &&
+    !install.installed &&
+    !install.skipped &&
+    !emailLink;
+
+  // The sign-in pages wait for the session too, so they never show for a
+  // moment under the offer to install.
+  const waiting =
+    promote || redirect !== null || (auth.status === "loading" && !within(EITHER, pathname));
   // The screen is always rendered, only hidden while waiting: Next prerenders
   // and checks every page, and can't when a layout leaves its children out.
   return (
     <>
-      {waiting && <Loading />}
+      {promote ? <InstallScreen /> : waiting && <Loading />}
       <div style={{ display: waiting ? "none" : "contents" }}>{children}</div>
     </>
   );
