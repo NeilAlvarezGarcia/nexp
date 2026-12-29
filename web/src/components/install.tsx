@@ -11,7 +11,7 @@ import {
 } from "@/lib/install";
 import { Modal } from "./dialog";
 import { useT } from "./i18n";
-import { DownloadIcon } from "./icons";
+import { DownloadIcon, ShareIcon } from "./icons";
 import { Screen } from "./ui";
 
 /** How the app can be installed here. Null while prerendering and hydrating: it is this browser's. */
@@ -21,9 +21,9 @@ export function useInstall(): InstallState | null {
 
 /**
  * Installs the app: with the browser's own prompt where it has one, and with
- * the steps to do it by hand where it doesn't (Safari, Firefox). On iOS the
- * steps come with a button that opens the share menu, the nearest a page can
- * get to Add to Home Screen there.
+ * the steps to do it by hand where it doesn't (Safari, Firefox). iOS lets a
+ * page open neither Add to Home Screen nor the share menu that has it (the one
+ * `navigator.share()` opens leaves it out), so the steps are all there is.
  */
 function InstallButton({ className }: { className: string }) {
   const t = useT();
@@ -42,18 +42,7 @@ function InstallButton({ className }: { className: string }) {
     }
   }
 
-  // Only read once the pop-up is open, in the browser.
-  const sharing = explaining && install?.how === "ios" && typeof navigator.share === "function";
-  const steps = sharing
-    ? t.install.shareSteps
-    : install?.how === "ios"
-      ? t.install.iosSteps
-      : t.install.manualSteps;
-
-  function share() {
-    // Closing the menu without choosing rejects: nothing to say about it.
-    navigator.share({ title: "Nexp", url: location.origin }).catch(() => {});
-  }
+  const steps = install?.how === "ios" ? t.install.iosSteps : t.install.manualSteps;
   return (
     <>
       <button type="button" className={className} disabled={busy} onClick={() => void start()}>
@@ -65,29 +54,24 @@ function InstallButton({ className }: { className: string }) {
         title={t.install.howTitle}
         onClose={() => setExplaining(false)}
         footer={
-          sharing ? (
-            <>
-              <button type="button" className="btn ghost" onClick={() => setExplaining(false)}>
-                {t.done}
-              </button>
-              <button type="button" className="btn primary" onClick={share}>
-                <DownloadIcon size={18} />
-                {t.install.install}
-              </button>
-            </>
-          ) : (
-            <button type="button" className="btn primary" onClick={() => setExplaining(false)}>
-              {t.gotIt}
-            </button>
-          )
+          <button type="button" className="btn primary" onClick={() => setExplaining(false)}>
+            {t.gotIt}
+          </button>
         }
       >
         <ol className="steps">
           {steps.map((step) => (
-            <li key={step}>{step}</li>
+            <li key={step}>
+              {/* "{share}" in a step is where the Share button is drawn. */}
+              {step.split("{share}").map((text, index) => (
+                <span key={index}>
+                  {index > 0 && <ShareIcon size={18} />}
+                  {text}
+                </span>
+              ))}
+            </li>
           ))}
         </ol>
-        {sharing && <p className="steps-note">{t.install.shareFallback}</p>}
       </Modal>
     </>
   );

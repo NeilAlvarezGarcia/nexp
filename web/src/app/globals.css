@@ -899,10 +899,11 @@ input[type="date"].input::-webkit-date-and-time-value {
   padding-left: 20px;
   list-style: decimal;
 }
-.steps-note {
-  margin-top: 12px;
-  font-size: calc(13 * var(--u));
-  color: var(--ink-3);
+.steps svg {
+  display: inline-block;
+  vertical-align: -0.2em;
+  margin-inline: 2px;
+  color: var(--ink);
 }
 .auth-links {
   display: flex;

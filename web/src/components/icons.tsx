@@ -87,6 +87,12 @@ export const DownloadIcon = (p: Props) => (
     <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
   </Icon>
 );
+/** The Share button as iOS draws it. */
+export const ShareIcon = (p: Props) => (
+  <Icon {...p}>
+    <path d="M12 15V3.5M8 7l4-4 4 4M8.5 10H7a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 7 20h10a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 17 10h-1.5" />
+  </Icon>
+);
 export const MoreIcon = (p: Props) => (
   <Icon {...p}>
     <circle cx="12" cy="5.5" r="1" fill="currentColor" />
