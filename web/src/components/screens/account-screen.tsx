@@ -217,8 +217,8 @@ export function AccountScreen() {
   if (auth.status === "off") {
     return (
       <Screen title={t.nav.account}>
-        <BudgetCard />
         <InstallCard />
+        <BudgetCard />
       </Screen>
     );
   }
@@ -229,6 +229,8 @@ export function AccountScreen() {
 
   return (
     <Screen title={t.nav.account}>
+      <InstallCard />
+
       <section className="card">
         <div className="card-body profile-card">
           <span className="avatar" aria-hidden>
@@ -258,7 +260,6 @@ export function AccountScreen() {
       </section>
 
       <BudgetCard />
-      <InstallCard />
 
       <section className="card" aria-labelledby="account-password">
         <div className="card-head">

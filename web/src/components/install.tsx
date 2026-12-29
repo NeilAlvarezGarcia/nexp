@@ -95,7 +95,7 @@ export function InstallScreen() {
   );
 }
 
-/** The same button on the account page, for as long as the app isn't installed. */
+/** The same button at the top of the account page, for as long as the app isn't installed. */
 export function InstallCard() {
   const t = useT();
   const install = useInstall();
@@ -105,9 +105,9 @@ export function InstallCard() {
       <div className="card-head">
         <h2 id="account-install">{t.install.cardTitle}</h2>
       </div>
-      <div className="card-body beside">
-        <span className="hint">{t.install.hint}</span>
-        <InstallButton className="btn" />
+      <div className="card-body form install-offer">
+        <p className="hint">{t.install.hint}</p>
+        <InstallButton className="btn primary block" />
       </div>
     </section>
   );
