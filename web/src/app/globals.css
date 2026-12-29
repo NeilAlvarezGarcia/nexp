@@ -892,13 +892,6 @@ input[type="date"].input::-webkit-date-and-time-value {
 .install-card .btn.ghost {
   margin-top: -8px;
 }
-.card-head + .install-offer {
-  padding-top: 0;
-}
-.install-offer .hint {
-  font-size: calc(13 * var(--u));
-  color: var(--ink-3);
-}
 .steps {
   display: flex;
   flex-direction: column;

@@ -209,8 +209,6 @@ export const es: Messages = {
       "Instálala en este dispositivo: se abre desde tu pantalla de inicio y funciona sin conexión.",
     install: "Instalar app",
     continueWeb: "Continuar en el navegador",
-    cardTitle: "Instalar la app",
-    hint: "Abre Nexp desde tu pantalla de inicio, incluso sin conexión.",
     howTitle: "Instalar Nexp",
     iosSteps: [
       "Toca el botón Compartir {share} en la barra de tu navegador. Si no está, toca ··· primero.",

@@ -206,8 +206,6 @@ export const en = {
     subtitle: "Install it on this device: it opens from your home screen and works offline.",
     install: "Install app",
     continueWeb: "Continue in the browser",
-    cardTitle: "Install the app",
-    hint: "Open Nexp from your home screen, even offline.",
     howTitle: "Install Nexp",
     iosSteps: [
       "Tap the Share button {share} in your browser's toolbar. If it isn't there, tap ··· first.",

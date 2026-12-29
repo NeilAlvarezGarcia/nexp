@@ -97,18 +97,12 @@ export function InstallScreen() {
 
 /** The same button at the top of the account page, for as long as the app isn't installed. */
 export function InstallCard() {
-  const t = useT();
   const install = useInstall();
   if (!install || install.installed) return null;
+  // In a box of its own: the screen animates its children, and a pop-up can't be one.
   return (
-    <section className="card" aria-labelledby="account-install">
-      <div className="card-head">
-        <h2 id="account-install">{t.install.cardTitle}</h2>
-      </div>
-      <div className="card-body form install-offer">
-        <p className="hint">{t.install.hint}</p>
-        <InstallButton className="btn primary block" />
-      </div>
-    </section>
+    <div>
+      <InstallButton className="btn primary block" />
+    </div>
   );
 }
